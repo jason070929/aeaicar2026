@@ -1,0 +1,24 @@
+# Keil 缂栬瘧浜х墿
+Task6_Car/Objects/
+Task6_Car/Listings/
+Task6_Car/RTE/
+*.uvguix.*
+*.bak
+*.dep
+*.crf
+*.o
+*.d
+*.axf
+*.hex
+*.map
+*.lnp
+*.htm
+build_out.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# 允许提交编译好的固件（方便评委直接烧录）
+!firmware/*.hex
+

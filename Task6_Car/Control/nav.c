@@ -1,0 +1,178 @@
+#include <math.h>
+#include "stm32f10x.h"
+#include "nav.h"
+#include "Timer.h"
+
+/* ============================================================
+ *  点位导航状态机
+ * ============================================================ */
+
+#define NAV_PI       3.1415926f
+#define NAV_RAD2DEG  (180.0f / NAV_PI)
+
+static NavState state   = NAV_IDLE;
+static float    targetX = 0.0f;
+static float    targetY = 0.0f;
+static float    targetYaw = 0.0f;
+static float    outV    = 0.0f;
+static float    outW    = 0.0f;
+static uint32_t startTick = 0;
+static uint8_t  timeout = 0;
+
+/* 把角度归一化到 -180 ~ +180 */
+static float Nav_Wrap180(float deg)
+{
+    while (deg > 180.0f) {
+        deg -= 360.0f;
+    }
+    while (deg < -180.0f) {
+        deg += 360.0f;
+    }
+    return deg;
+}
+
+static float Nav_Clamp(float v, float lo, float hi)
+{
+    if (v > hi) {
+        return hi;
+    }
+    if (v < lo) {
+        return lo;
+    }
+    return v;
+}
+
+void Nav_Init(void)
+{
+    Nav_Stop();
+}
+
+void Nav_Stop(void)
+{
+    state   = NAV_IDLE;
+    outV    = 0.0f;
+    outW    = 0.0f;
+    timeout = 0;
+}
+
+void Nav_Start(float tx, float ty, float x, float y, float yaw)
+{
+    float dx    = tx - x;
+    float dy    = ty - y;
+
+    targetX = tx;
+    targetY = ty;
+
+    /* 目标方位（数学角，逆时针为正，和里程计坐标系一致） */
+    targetYaw = atan2f(dy, dx) * NAV_RAD2DEG;
+
+    state     = NAV_TURN;
+    startTick = Timer_GetTick();
+    timeout   = 0;
+}
+
+void Nav_Update(float x, float y, float yaw)
+{
+    float dx;
+    float dy;
+    float dist;
+    float bearing;
+    float err;
+
+    /* 超时保护：卡住了或者被挡住，不要一直顶着电机 */
+    if ((state == NAV_TURN || state == NAV_DRIVE) &&
+        (uint32_t)(Timer_GetTick() - startTick) > NAV_TIMEOUT_MS) {
+        Nav_Stop();
+        timeout = 1;
+        return;
+    }
+
+    switch (state) {
+    case NAV_TURN: {
+        err = Nav_Wrap180(targetYaw - yaw);
+
+        if (err < NAV_YAW_TOL_DEG && err > -NAV_YAW_TOL_DEG) {
+            state = NAV_DRIVE;          /* 对准了，进入直行段 */
+            outV  = 0.0f;
+            outW  = 0.0f;
+        } else {
+            outV = 0.0f;
+            outW = Nav_Clamp(err * NAV_KP_TURN,
+                             -NAV_W_TURN_MAX_DPS, NAV_W_TURN_MAX_DPS);
+        }
+        break;
+    }
+
+    case NAV_DRIVE: {
+        dx   = targetX - x;
+        dy   = targetY - y;
+        dist = sqrtf(dx * dx + dy * dy);
+
+        if (dist < NAV_DIST_TOL_MM) {
+            state = NAV_DONE;           /* 到位 */
+            outV  = 0.0f;
+            outW  = 0.0f;
+            break;
+        }
+
+        /* 边走边纠偏：目标方位会随位置变化，所以每周期重算 */
+        bearing = atan2f(dy, dx) * NAV_RAD2DEG;
+        err     = Nav_Wrap180(bearing - yaw);
+
+        outV = NAV_VMAX_MMS;
+        if (dist < NAV_SLOW_DIST_MM) {
+            outV = NAV_VMIN_MMS +
+                   (NAV_VMAX_MMS - NAV_VMIN_MMS) * dist / NAV_SLOW_DIST_MM;
+        }
+        if (outV < NAV_VMIN_MMS) {
+            outV = NAV_VMIN_MMS;
+        }
+
+        /* 偏得太多先减速再拐，不然会冲过头 */
+        if (err > 25.0f || err < -25.0f) {
+            outV *= 0.35f;
+        }
+
+        outW = Nav_Clamp(err * NAV_KP_HEADING,
+                         -NAV_W_MAX_DPS, NAV_W_MAX_DPS);
+        break;
+    }
+
+    case NAV_DONE:
+    case NAV_IDLE:
+    default:
+        outV = 0.0f;
+        outW = 0.0f;
+        break;
+    }
+}
+
+float Nav_V(void)
+{
+    return outV;
+}
+
+float Nav_W(void)
+{
+    return outW;
+}
+
+NavState Nav_GetState(void)
+{
+    return state;
+}
+
+float Nav_TargetX(void)
+{
+    return targetX;
+}
+
+float Nav_TargetY(void)
+{
+    return targetY;
+}
+
+uint8_t Nav_IsTimeout(void)
+{
+    return timeout;
+}
