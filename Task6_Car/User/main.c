@@ -66,8 +66,18 @@
 #define LINK_TIMEOUT_MS      1000    /* 超过这么久没收到命令就停车 */
 
 #define MANUAL_VMAX_MMS      500.0f  /* 手动模式 100% 对应的速度 */
+
+/* 左右轮配平系数（开环补偿，临时手段）
+ * 左轮偏快就把它调小，比如 0.95；右轮偏慢就把它调大，比如 1.05。
+ * 只有编码器速度环调好之前才需要它。 */
+#define TRIM_LEFT            1.00f
+#define TRIM_RIGHT           1.00f
 #define HEADING_KP           3.5f    /* 手动直行时的航向保持 P */
 #define HEADING_W_MAX        30.0f   /* 航向保持最大修正角速度 */
+
+/* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
+   填 0 表示用默认值（6460），标定后把实测值填这里。 */
+#define CAL_PPM              0.0f
 
 #define DMP_HZ               50
 #define Q30                  1073741824.0f
@@ -252,6 +262,7 @@ static void Display_Update(void)
     /* 第 3 行：导航状态 */
     OLED_ShowString(3, 1, "NAV");
     OLED_ShowString(3, 5, (char *)NavStateText());
+    OLED_ShowString(3, 11, g_dmpOk ? "     " : "NODMP");
 
     /* 第 4 行：电压 + 链路 */
     OLED_ShowNum(4, 1, (uint32_t)(vbat / 1000U), 2);
@@ -378,8 +389,8 @@ static void Control_Step(void)
     {
         float halfBase = ODOM_WHEEL_BASE_MM * 0.5f;
         float dw = tw * DEG2RAD;            /* deg/s -> rad/s */
-        vL = tv - dw * halfBase;
-        vR = tv + dw * halfBase;
+        vL = (tv - dw * halfBase) * TRIM_LEFT;
+        vR = (tv + dw * halfBase) * TRIM_RIGHT;
     }
 
     /* ---- 6. 速度 PID ---- */
@@ -414,26 +425,118 @@ static void Control_Step(void)
 #if (SELFTEST_MODE == 1)
 static void SelfTest_Step(uint32_t now)
 {
-    uint32_t phase = (now / 3000U) % 4U;     /* 每 3 秒一个阶段 */
+    static int16_t lastShown = -32768;
+    uint32_t slot = (now / 100U) % 140U;      /* 14 秒一轮，每 100ms 一步 */
     int16_t  duty;
 
-    switch (phase) {
-    case 0:  duty =  300; break;             /* 正转 */
-    case 1:  duty =    0; break;             /* 停 */
-    case 2:  duty = -300; break;             /* 反转 */
-    default: duty =    0; break;
+    if (slot < 60U) {
+        duty = (int16_t)(200 + slot * 10);                  /* 正转 200~790 */
+    } else if (slot < 70U) {
+        duty = 0;                                          /* 停 1 秒 */
+    } else if (slot < 130U) {
+        duty = (int16_t)(-(200 + (int16_t)(slot - 70U) * 10)); /* 反转 */
+    } else {
+        duty = 0;
     }
 
     Motor_SetDuty(duty, duty);
 
-    OLED_ShowString(1, 1, "SELFTEST        ");
-    OLED_ShowString(2, 1, "DUTY ");
-    OLED_ShowSignedNum(2, 6, duty, 4);
-    OLED_ShowString(3, 1, "L1 PB6 PB12/13  ");
-    OLED_ShowString(4, 1, "R2 PB7 PB14/15  ");
+    if (duty != lastShown) {
+        lastShown = duty;
+        OLED_ShowString(1, 1, "SELFTEST SWEEP  ");
+        OLED_ShowString(2, 1, "DUTY");
+        OLED_ShowSignedNum(2, 6, duty, 4);
+        OLED_ShowString(3, 1, "WATCH WHEN MOVE ");
+        OLED_ShowString(4, 1, "ENA=B6  OUT1/2  ");
+    }
 }
 #endif
 
+/* ============================================================
+ *  串口调试命令（USART1，接 CH340，不用蓝牙也能开车）
+ *
+ *      M60        手动直行，60% 速度
+ *      S          停车
+ *      P 3.2 0.35 0.05    在线改速度环 PID
+ *      ?          打印当前参数
+ *
+ *  为什么要有它：
+ *      蓝牙还没配好的时候，也要能把车放到地上跑、调 PID。
+ *      用串口调车，板凳上就能完成 80% 的调试。
+ * ============================================================ */
+static uint8_t g_srcSerial = 0;      /* 1 = 当前模式是串口下的令，免失联保护 */
+
+static float ParseFloat(const char **pp)
+{
+    float       v    = 0.0f;
+    float       frac = 0.1f;
+    uint8_t     neg  = 0;
+    const char *p    = *pp;
+
+    while (*p == ' ' || *p == ',') { p++; }
+    if (*p == '-') { neg = 1; p++; }
+    while (*p >= '0' && *p <= '9') { v = v * 10.0f + (float)(*p - '0'); p++; }
+    if (*p == '.') {
+        p++;
+        while (*p >= '0' && *p <= '9') {
+            v += (float)(*p - '0') * frac;
+            frac *= 0.1f;
+            p++;
+        }
+    }
+    *pp = p;
+    return neg ? -v : v;
+}
+
+static void HandleDebugCmd(char *s)
+{
+    const char *p = s;
+
+    while (*p == ' ') { p++; }
+
+    if (*p == 'M' || *p == 'm') {
+        int16_t pct;
+        p++;
+        pct = (int16_t)ParseFloat(&p);
+        if (pct < 0)   { pct = 0; }
+        if (pct > 100) { pct = 100; }
+        g_manualPct = (uint8_t)pct;
+        g_manualYaw = g_yaw;
+        PID_Reset(&pidL);
+        PID_Reset(&pidR);
+        g_srcSerial = 1;
+        g_mode      = MODE_MANUAL;
+        Serial_SendString("OK MANUAL ");
+        PrintInt(pct);
+        Serial_SendString("\r\n");
+
+    } else if (*p == 'S' || *p == 's') {
+        g_mode      = MODE_STOP;
+        g_srcSerial = 0;
+        Nav_Stop();
+        Motor_Brake();
+        Serial_SendString("OK STOP\r\n");
+
+    } else if (*p == 'P' || *p == 'p') {
+        float kp, ki, kd;
+        p++;
+        kp = ParseFloat(&p);
+        ki = ParseFloat(&p);
+        kd = ParseFloat(&p);
+        PID_SetGains(&pidL, kp, ki, kd);
+        PID_SetGains(&pidR, kp, ki, kd);
+        Serial_SendString("OK PID\r\n");
+
+    } else if (*p == '?') {
+        Serial_SendString("kp=");    PrintInt((int32_t)(pidL.kp * 100.0f));
+        Serial_SendString(" ki=");   PrintInt((int32_t)(pidL.ki * 100.0f));
+        Serial_SendString(" kd=");   PrintInt((int32_t)(pidL.kd * 100.0f));
+        Serial_SendString(" trimL=");PrintInt((int32_t)(TRIM_LEFT * 1000.0f));
+        Serial_SendString(" trimR=");PrintInt((int32_t)(TRIM_RIGHT * 1000.0f));
+        Serial_SendString(" mode="); PrintInt(g_mode);
+        Serial_SendString("\r\n");
+    }
+}
 /* ============================================================
  *  主函数
  * ============================================================ */
@@ -453,6 +556,9 @@ int main(void)
     Protocol_Init();             /* USART2 蓝牙 */
 
     WheelEncoder_Init();
+    if (CAL_PPM > 1.0f) {
+        WheelEncoder_SetPpm(CAL_PPM);
+    }
     Motor_Init();
     Battery_Init();
     Encoder_Init();              /* EC11 旋钮（调手动速度档） */
@@ -472,11 +578,13 @@ int main(void)
     if (g_dmpOk) {
         Serial_SendString("DMP init OK\r\n");
     } else {
+        OLED_Clear();
+        OLED_ShowString(1, 1, "AEAI CAR v3     ");
         OLED_ShowString(2, 1, "DMP INIT FAIL   ");
         OLED_ShowString(3, 1, "check PB10/PB11 ");
+        OLED_ShowString(4, 1, "VCC3.3V GND     ");
         Serial_SendString("DMP init FAILED\r\n");
     }
-    OLED_Clear();
 
     g_mode     = MODE_STOP;
     g_vbat     = Battery_ReadMv();
@@ -484,6 +592,14 @@ int main(void)
 
     while (1) {
         now = Timer_GetTick();
+
+        /* ---- 串口调试命令（非阻塞） ---- */
+        {
+            char cmd[32];
+            if (Serial_GetLine(cmd, sizeof(cmd))) {
+                HandleDebugCmd(cmd);
+            }
+        }
 
         /* ---- EC11 1ms 轮询：转一格手动速度 ±1% ---- */
         if ((uint32_t)(now - lastPoll) >= 1U) {
@@ -512,7 +628,7 @@ int main(void)
             HandleCommand();
 
             /* 失联判断：任何模式都要，防止蓝牙掉线后车还在跑 */
-            if (g_mode != MODE_STOP) {
+            if (g_mode != MODE_STOP && !g_srcSerial) {
                 if ((uint32_t)(now - Protocol_LastRxTick()) > LINK_TIMEOUT_MS) {
                     g_linkLost = 1;
                 } else {
@@ -550,9 +666,9 @@ int main(void)
 
         if ((uint32_t)(now - lastDisp) >= DISP_PERIOD_MS) {
             lastDisp = now;
-            if (g_dmpOk) {
-                Display_Update();
-            }
+#if (SELFTEST_MODE == 0)
+            Display_Update();
+#endif
         }
 
         /* ---- DMP 掉线重连 ---- */
@@ -578,6 +694,10 @@ int main(void)
             PrintInt((int32_t)WheelEncoder_SpeedL());
             Serial_SendString(" vR=");
             PrintInt((int32_t)WheelEncoder_SpeedR());
+            Serial_SendString(" cntL=");
+            PrintInt((int32_t)WheelEncoder_TotalL());
+            Serial_SendString(" cntR=");
+            PrintInt((int32_t)WheelEncoder_TotalR());
             Serial_SendString(" vbat=");
             PrintInt((int32_t)g_vbat);
             Serial_SendString(" ok=");

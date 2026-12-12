@@ -35,7 +35,7 @@
 
 /* L298N 死区：占空比小于这个值时电机不转（约 8%）
  * 轮子悬空时慢慢加大占空比，记下刚开始转的那个值，填到这里 */
-#define MOTOR_DEADZONE       80
+#define MOTOR_DEADZONE       290
 
 void Motor_Init(void);
 

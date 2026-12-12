@@ -42,12 +42,14 @@ static int16_t Motor_Compensate(int16_t duty)
     if (mag > 1000) {
         mag = 1000;
     }
-    if (mag < deadzone) {
-        mag = deadzone;
+    /* 死区补偿：线性抬升，不是放大
+     *   输入 0    -> 输出 0（停）
+     *   输入 1    -> 输出 deadzone（刚好起步）
+     *   输入 1000 -> 输出 1000（满速）
+     * 原先的写法是"整体放大"，最小指令也会给一大截，起步会猛冲一下。 */
+    if (deadzone > 0 && deadzone < 900) {
+        mag = (int16_t)(deadzone + ((int32_t)mag * (1000 - deadzone)) / 1000);
     }
-
-    /* 剩下的 1000-deadzone 重新铺满 0~1000 行程 */
-    mag = (int16_t)((int32_t)mag * 1000 / (1000 - deadzone));
     if (mag > 1000) {
         mag = 1000;
     }

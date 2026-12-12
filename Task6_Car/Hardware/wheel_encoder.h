@@ -27,7 +27,7 @@
 
 /* ---- 机械参数（换成别的电机/轮子只改这几行） ---- */
 #define ENC_PPR              11.0f      /* 霍尔编码器每转脉冲数 */
-#define ENC_GEAR_RATIO       18.0f      /* 减速比 */
+#define ENC_GEAR_RATIO       30.0f      /* 减速比 */
 #define ENC_WHEEL_DIAM_MM    65.0f      /* 轮子直径 mm */
 #define ENC_PERIOD_MS        10.0f      /* 采样周期，和主控制环一致 */
 

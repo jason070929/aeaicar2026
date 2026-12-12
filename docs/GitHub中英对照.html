@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>GitHub 中英对照速查 · AEAI 三轮考核</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#c9d1d9;
+    --dim:#8b949e; --accent:#2ee6a8; --warn:#ffb86b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:24px 32px 60px; background:var(--bg); color:var(--text);
+    font-family:"Microsoft YaHei","Segoe UI",sans-serif; font-size:14px; line-height:1.7;
+  }
+  h1{font-size:22px; margin:0 0 4px}
+  .sub{color:var(--dim); margin-bottom:18px}
+  .bar{position:sticky; top:0; background:var(--bg); padding:10px 0 14px; z-index:9}
+  input{
+    width:100%; max-width:460px; padding:10px 14px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--text);
+    font-size:14px; outline:none;
+  }
+  input:focus{border-color:var(--accent)}
+  h2{
+    font-size:16px; margin:32px 0 10px; padding-left:10px;
+    border-left:3px solid var(--accent);
+  }
+  table{width:100%; border-collapse:collapse; margin-bottom:8px}
+  th,td{
+    text-align:left; padding:8px 12px; border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  th{color:var(--dim); font-weight:normal; font-size:13px}
+  td.en{color:var(--accent); font-family:Consolas,monospace; white-space:nowrap}
+  td.zh{white-space:nowrap}
+  td.note{color:var(--dim)}
+  code{
+    background:#1f242c; padding:1px 6px; border-radius:4px;
+    font-family:Consolas,monospace; color:var(--warn);
+  }
+  .tip{
+    background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--warn);
+    border-radius:6px; padding:12px 16px; margin:16px 0; color:var(--dim);
+  }
+  .tip b{color:var(--text)}
+  tr.hide{display:none}
+  .foot{margin-top:40px; color:var(--dim); font-size:12px}
+</style>
+</head>
+<body>
+
+<h1>GitHub / Git 中英对照速查</h1>
+<div class="sub">
+  机器翻译会把 GitHub 翻得看不懂 —— 你截图里那个 <b>「特工」</b> 其实是 <b>Actions</b>，
+  <b>「自述文件」</b> 是 <b>README</b>，<b>「拉取请求」</b> 是 <b>Pull requests</b>。
+  用这张表看原版英文界面，比看翻译准得多。
+</div>
+
+<div class="bar">
+  <input id="q" placeholder="输入中文或英文筛选，例如：分支 / push / 报错" autofocus>
+</div>
+
+<h2>一、GitHub 页面上的词</h2>
+<table>
+  <tr><th>英文原文</th><th>中文</th><th>它是什么 / 在哪</th></tr>
+  <tr><td class="en">Code</td><td class="zh">代码</td><td class="note">仓库的默认标签页，看文件、下载、克隆都在这里</td></tr>
+  <tr><td class="en">Issues</td><td class="zh">问题</td><td class="note">提 bug、记待办（本考核用不到）</td></tr>
+  <tr><td class="en">Pull requests</td><td class="zh">拉取请求</td><td class="note">合并分支的申请，团队协作才用</td></tr>
+  <tr><td class="en">Actions</td><td class="zh">（被误译成"特工"）</td><td class="note">自动构建流水线，本考核用不到</td></tr>
+  <tr><td class="en">Projects</td><td class="zh">项目</td><td class="note">看板，用不到</td></tr>
+  <tr><td class="en">Wiki</td><td class="zh">维基</td><td class="note">仓库附带文档区，用不到</td></tr>
+  <tr><td class="en">Security</td><td class="zh">安全</td><td class="note">依赖漏洞扫描，用不到</td></tr>
+  <tr><td class="en">Insights</td><td class="zh">见解</td><td class="note">统计提交次数、贡献者，可以给评委看</td></tr>
+  <tr><td class="en">Settings</td><td class="zh">设置</td><td class="note">改名、删除、转移仓库</td></tr>
+  <tr><td class="en">About</td><td class="zh">关于</td><td class="note">右侧那块，写简介和网址的地方</td></tr>
+  <tr><td class="en">README</td><td class="zh">自述文件</td><td class="note">仓库首页自动显示的文件，<b>评委最先看这个</b></td></tr>
+  <tr><td class="en">Add file</td><td class="zh">添加文件</td><td class="note">网页上传文件 / 新建文件</td></tr>
+  <tr><td class="en">Go to file</td><td class="zh">跳转到文件</td><td class="note">按 t 也能开，快速找文件</td></tr>
+  <tr><td class="en">Code ▾ (绿色按钮)</td><td class="zh">代码</td><td class="note">里面有 HTTPS 地址、Download ZIP、Open with GitHub Desktop</td></tr>
+  <tr><td class="en">Download ZIP</td><td class="zh">下载压缩包</td><td class="note">不用 Git 也能把整个仓库拖下来</td></tr>
+  <tr><td class="en">Clone</td><td class="zh">克隆</td><td class="note">把仓库整份复制到本地并带上版本历史</td></tr>
+  <tr><td class="en">Branch</td><td class="zh">分支</td><td class="note">主线叫 main（以前叫 master）</td></tr>
+  <tr><td class="en">Commit</td><td class="zh">提交</td><td class="note">一次"快照"。鼠标悬停能看到改了哪些行</td></tr>
+  <tr><td class="en">Tag</td><td class="zh">标签</td><td class="note">给某个提交起名，比如 v1.0</td></tr>
+  <tr><td class="en">Fork</td><td class="zh">派生</td><td class="note">把别人的仓库复制成你自己的</td></tr>
+  <tr><td class="en">Star</td><td class="zh">标星</td><td class="note">收藏 + 点赞</td></tr>
+  <tr><td class="en">Watch</td><td class="zh">关注</td><td class="note">有动静通知你</td></tr>
+  <tr><td class="en">Contributors</td><td class="zh">贡献者</td><td class="note">提交过代码的人（右侧栏）</td></tr>
+  <tr><td class="en">Releases</td><td class="zh">发行版</td><td class="note">发布打包好的版本（右侧栏）</td></tr>
+  <tr><td class="en">Public / Private</td><td class="zh">公开 / 私有</td><td class="note">考核仓库必须是 <b>Public</b>，否则评委打不开</td></tr>
+  <tr><td class="en">Default branch</td><td class="zh">默认分支</td><td class="note">打开仓库时显示的那条，我们要用 main</td></tr>
+  <tr><td class="en">Compare &amp; pull request</td><td class="zh">比较并拉取请求</td><td class="note">看两个分支差什么</td></tr>
+  <tr><td class="en">Raw</td><td class="zh">原始文件</td><td class="note">单个文件的纯文本，复制粘贴用</td></tr>
+  <tr><td class="en">Blame</td><td class="zh">追溯</td><td class="note">看每一行是谁哪次改的</td></tr>
+  <tr><td class="en">History</td><td class="zh">历史</td><td class="note">这个文件的修改记录</td></tr>
+</table>
+
+<h2>二、Git 命令（你日常只用前 5 个）</h2>
+<table>
+  <tr><th>命令</th><th>干什么</th><th>说明</th></tr>
+  <tr><td class="en">git status</td><td class="zh">看状态</td><td class="note">哪些文件改了没提交，每次开工先看一眼</td></tr>
+  <tr><td class="en">git add .</td><td class="zh">暂存全部</td><td class="note">把改动放进"待提交"篮子</td></tr>
+  <tr><td class="en">git commit -m "说明"</td><td class="zh">提交</td><td class="note">在本地拍快照，<b>不联网</b></td></tr>
+  <tr><td class="en">git push</td><td class="zh">推送</td><td class="note">把本地快照传到 GitHub</td></tr>
+  <tr><td class="en">git pull</td><td class="zh">拉取</td><td class="note">把 GitHub 上的新内容拉回本地</td></tr>
+  <tr><td class="en">git log --oneline</td><td class="zh">看提交历史</td><td class="note">一行一条，检查自己提交得对不对</td></tr>
+  <tr><td class="en">git init</td><td class="zh">初始化仓库</td><td class="note">一个文件夹一辈子只做一次</td></tr>
+  <tr><td class="en">git remote add origin 地址</td><td class="zh">绑定远程仓库</td><td class="note">只在第一次配置</td></tr>
+  <tr><td class="en">git remote -v</td><td class="zh">看远程地址</td><td class="note">确认绑的是哪个仓库</td></tr>
+  <tr><td class="en">git branch -M main</td><td class="zh">把分支改名 main</td><td class="note">GitHub 默认分支叫 main</td></tr>
+  <tr><td class="en">git diff</td><td class="zh">看改了什么</td><td class="note">提交前检查有没有误改</td></tr>
+  <tr><td class="en">git restore 文件名</td><td class="zh">撤销改动</td><td class="note">把某个文件恢复到上次提交的样子</td></tr>
+</table>
+
+<h2>三、报错对照（遇到先查这里）</h2>
+<table>
+  <tr><th>报错</th><th>中文意思</th><th>怎么解决</th></tr>
+  <tr><td class="en">fatal: not a git repository</td><td class="zh">这里不是仓库</td><td class="note">没 <code>cd</code> 到工程目录，或者还没 <code>git init</code></td></tr>
+  <tr><td class="en">remote: Repository not found</td><td class="zh">找不到远程仓库</td><td class="note">GitHub 上还没建这个仓库，或地址拼错 / 没权限</td></tr>
+  <tr><td class="en">rejected ... non-fast-forward</td><td class="zh">推送被拒绝</td><td class="note">远端有你本地没有的提交。先 <code>git pull</code> 再 push；两边历史无关时加 <code>--allow-unrelated-histories</code></td></tr>
+  <tr><td class="en">Authentication failed</td><td class="zh">认证失败</td><td class="note">GitHub 不收密码了，要用浏览器授权或 Personal Access Token</td></tr>
+  <tr><td class="en">Permission denied (publickey)</td><td class="zh">公钥被拒</td><td class="note">走的是 SSH 但没配密钥，改用 HTTPS 地址</td></tr>
+  <tr><td class="en">src refspec main does not match any</td><td class="zh">没有 main 分支</td><td class="note">还没提交过，先 <code>git add</code> + <code>git commit</code></td></tr>
+  <tr><td class="en">nothing to commit, working tree clean</td><td class="zh">没东西可提交</td><td class="note">不是错误，说明改动都已经提交过了</td></tr>
+  <tr><td class="en">LF will be replaced by CRLF</td><td class="zh">换行符将被替换</td><td class="note">不是错误，Windows 上的正常提示</td></tr>
+  <tr><td class="en">Failed to connect / timeout</td><td class="zh">连不上</td><td class="note">网络问题，换手机热点或稍后重试</td></tr>
+</table>
+
+<h2>四、这个考核仓库的三条命令</h2>
+<div class="tip">
+  <b>每次改完代码，就这三行：</b><br>
+  <code>cd "C:\Users\19672\Desktop\AEAL三轮"</code><br>
+  <code>git add . &amp;&amp; git commit -m "feat: 加上轮速 PID 调参"</code><br>
+  <code>git push</code><br><br>
+  提交说明用前缀：<code>feat:</code> 新功能　<code>fix:</code> 修 bug　<code>docs:</code> 文档　<code>refactor:</code> 重构<br>
+  别写"更新""111""测试" —— 评委翻历史会看这个。
+</div>
+
+<div class="foot">
+  本地文件位置：C:\Users\19672\Desktop\AEAL三轮\docs\GitHub中英对照.html<br>
+  双击即可用浏览器打开，不需要联网。
+</div>
+
+<script>
+  const q = document.getElementById('q');
+  const rows = Array.from(document.querySelectorAll('tr')).slice(1);
+  q.addEventListener('input', () => {
+    const k = q.value.trim().toLowerCase();
+    rows.forEach(tr => {
+      if (!k) { tr.classList.remove('hide'); return; }
+      tr.classList.toggle('hide', !tr.innerText.toLowerCase().includes(k));
+    });
+  });
+</script>
+</body>
+</html>
