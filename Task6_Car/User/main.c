@@ -77,7 +77,7 @@
 
 /* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
    填 0 表示用默认值（6460），标定后把实测值填这里。 */
-#define CAL_PPM              0.0f
+#define CAL_PPM              6394.0f
 
 #define DMP_HZ               50
 #define Q30                  1073741824.0f
@@ -661,7 +661,7 @@ int main(void)
         if ((uint32_t)(now - lastBat) >= 100U) {
             lastBat = now;
             g_vbat  = Battery_ReadMv();
-            g_lowBat = Battery_IsLow();
+            if (g_vbat > 15000U) { g_lowBat = 0; } else { g_lowBat = Battery_IsLow(); }
         }
 
         if ((uint32_t)(now - lastDisp) >= DISP_PERIOD_MS) {
