@@ -61,7 +61,7 @@
 #define CTRL_PERIOD_MS       10      /* 控制环周期 */
 #define REPORT_PERIOD_MS     40      /* 上报周期 25Hz */
 #define DISP_PERIOD_MS       100     /* OLED 刷新 */
-#define DEBUG_PERIOD_MS      500     /* 调试串口打印 */
+#define DEBUG_PERIOD_MS      250     /* 调试串口打印 */
 
 #define LINK_TIMEOUT_MS      1000    /* 超过这么久没收到命令就停车 */
 
@@ -98,7 +98,8 @@
  * ============================================================ */
 static uint8_t  g_mode      = MODE_STOP;
 static uint8_t  g_manualPct = 0;          /* 手动速度百分比 0~100 */
-static float    g_manualYaw = 0.0f;       /* 手动直行时锁定的航向 */
+static float    g_manualYaw = 0.0f;
+static int16_t  g_dbgTarget = 0;   /* 串口观察用：当前目标速度 */       /* 手动直行时锁定的航向 */
 static uint8_t  g_dmpOk     = 0;
 static uint8_t  g_haveYaw   = 0;
 static float    g_yaw       = 0.0f;
@@ -629,7 +630,7 @@ int main(void)
 
             /* 失联判断：任何模式都要，防止蓝牙掉线后车还在跑 */
             if (g_mode != MODE_STOP && !g_srcSerial) {
-                if ((uint32_t)(now - Protocol_LastRxTick()) > LINK_TIMEOUT_MS) {
+                if (!g_srcSerial && (uint32_t)(now - Protocol_LastRxTick()) > LINK_TIMEOUT_MS) {
                     g_linkLost = 1;
                 } else {
                     g_linkLost = 0;
@@ -637,7 +638,7 @@ int main(void)
             } else {
                 g_linkLost = 0;
                 /* 停车状态下也允许心跳续命 */
-                if ((uint32_t)(now - Protocol_LastRxTick()) > LINK_TIMEOUT_MS) {
+                if (!g_srcSerial && (uint32_t)(now - Protocol_LastRxTick()) > LINK_TIMEOUT_MS) {
                     g_linkLost = 1;
                 }
             }
@@ -684,26 +685,9 @@ int main(void)
         /* ---- 500ms 调试打印 ---- */
         if ((uint32_t)(now - lastDebug) >= DEBUG_PERIOD_MS) {
             lastDebug = now;
-            Serial_SendString("x=");
-            PrintInt((int32_t)Odom_X());
-            Serial_SendString(" y=");
-            PrintInt((int32_t)Odom_Y());
-            Serial_SendString(" yaw=");
-            PrintInt((int32_t)g_yaw);
-            Serial_SendString(" vL=");
-            PrintInt((int32_t)WheelEncoder_SpeedL());
-            Serial_SendString(" vR=");
-            PrintInt((int32_t)WheelEncoder_SpeedR());
-            Serial_SendString(" cntL=");
-            PrintInt((int32_t)WheelEncoder_TotalL());
-            Serial_SendString(" cntR=");
-            PrintInt((int32_t)WheelEncoder_TotalR());
-            Serial_SendString(" vbat=");
-            PrintInt((int32_t)g_vbat);
-            Serial_SendString(" ok=");
-            PrintInt((int32_t)Protocol_FrameOk());
-            Serial_SendString(" bad=");
-            PrintInt((int32_t)Protocol_FrameBad());
+            Serial_SendString("vL=");    PrintInt((int32_t)WheelEncoder_SpeedL());
+            Serial_SendString(" vR=");   PrintInt((int32_t)WheelEncoder_SpeedR());
+            Serial_SendString(" tgt=");  PrintInt((int32_t)g_dbgTarget);
             Serial_SendString("\r\n");
         }
 #endif
