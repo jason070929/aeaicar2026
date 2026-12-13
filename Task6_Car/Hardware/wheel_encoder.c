@@ -88,13 +88,16 @@ void WheelEncoder_Update(void)
     deltaL = (int16_t)(nowL - lastL);
     deltaR = (int16_t)(nowR - lastR);
 
-    /* 抗干扰限幅：10ms 内最多走 11mm（约 72 个脉冲），
-     * 电机换向瞬间会在编码器线上感应出毛刺，一次能读几百个，
-     * 不掐掉的话速度会瞬间飙到几千 mm/s，PID 直接被带飞。 */
-    if (deltaL > 150)  { deltaL = 150; }
-    if (deltaL < -150) { deltaL = -150; }
-    if (deltaR > 150)  { deltaR = 150; }
-    if (deltaR < -150) { deltaR = -150; }
+    /* 抗干扰：10ms 内最多走 11mm（约 72 个脉冲），超过 100 的必然是
+     * 电机换向时在编码器线上感应出的毛刺。直接丢弃，用上一次的正常值顶替
+     * （限幅到 100 仍然会灌进一个假速度，PID 会猛打一鞭）。 */
+    {
+        static int16_t goodL = 0;
+        static int16_t goodR = 0;
+
+        if (deltaL > 100 || deltaL < -100) { deltaL = goodL; } else { goodL = deltaL; }
+        if (deltaR > 100 || deltaR < -100) { deltaR = goodR; } else { goodR = deltaR; }
+    }
     lastL  = nowL;
     lastR  = nowR;
 
@@ -103,10 +106,17 @@ void WheelEncoder_Update(void)
 
     /* 脉冲 -> 毫米：delta / ppm * 1000 是这 10ms 走的毫米数，
      * 再乘 100 就是每秒毫米数 */
-    speedL = (float)deltaL * (float)ENC_LEFT_DIR  / ppm * 1000.0f
-             * (1000.0f / ENC_PERIOD_MS);
-    speedR = (float)deltaR * (float)ENC_RIGHT_DIR / ppm * 1000.0f
-             * (1000.0f / ENC_PERIOD_MS);
+    {
+        float rawL = (float)deltaL * (float)ENC_LEFT_DIR  / ppm * 1000.0f
+                     * (1000.0f / ENC_PERIOD_MS);
+        float rawR = (float)deltaR * (float)ENC_RIGHT_DIR / ppm * 1000.0f
+                     * (1000.0f / ENC_PERIOD_MS);
+
+        /* 一阶低通：单次 10ms 测量的量化噪声约 ±15mm/s，不滤的话
+         * PID 会把噪声当成真实波动去追，表现就是"疙瘩疙瘩"地抖。 */
+        speedL += 0.4f * (rawL - speedL);
+        speedR += 0.4f * (rawR - speedR);
+    }
 }
 
 int16_t WheelEncoder_DeltaL(void)

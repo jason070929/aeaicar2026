@@ -84,9 +84,10 @@
 #define DEG2RAD              (3.1415926f / 180.0f)
 
 /* 轮速 PID 参数（先按这套跑，抖了调小 kp，跟不上调大 kp） */
-#define SPEED_KP             3.2f
-#define SPEED_KI             0.35f
-#define SPEED_KD             0.05f
+#define SPEED_MAX_MMS        1150.0f  /* 满占空比时的空载速度，前馈用 */
+#define SPEED_KP             0.8f
+#define SPEED_KI             0.30f
+#define SPEED_KD             0.0f
 
 /* ---- 运行模式 ---- */
 #define MODE_STOP            0
@@ -389,6 +390,7 @@ static void Control_Step(void)
      *   vL = v - w * (L/2)，vR = v + w * (L/2)（w 换成 rad/s） */
     {
         float halfBase = ODOM_WHEEL_BASE_MM * 0.5f;
+        g_dbgTarget = (int16_t)tv;
         float dw = tw * DEG2RAD;            /* deg/s -> rad/s */
         vL = (tv - dw * halfBase) * TRIM_LEFT;
         vR = (tv + dw * halfBase) * TRIM_RIGHT;
@@ -402,10 +404,34 @@ static void Control_Step(void)
         return;
     }
 
-    dutyL = (int16_t)PID_Update(&pidL, vL, WheelEncoder_SpeedL(),
-                                (float)CTRL_PERIOD_MS / 1000.0f);
-    dutyR = (int16_t)PID_Update(&pidR, vR, WheelEncoder_SpeedR(),
-                                (float)CTRL_PERIOD_MS / 1000.0f);
+    {
+        /* 前馈 + 反馈
+         * ---------------------------------------------------
+         * 只靠 PID 调这个车是调不稳的：死区占了 29% 行程，
+         * 补偿后增益很陡，误差稍大就过冲、然后反向修正，来回跳。
+         * 所以先按"目标速度需要多少占空比"直接算基础值（前馈），
+         * PID 只修负载和电压变化带来的小偏差。
+         * 顺带去掉 D 项：D 对编码器毛刺极敏感，一有尖峰就把电机
+         * 反向猛打一下，就是听得见的"咯噔"倒转。 */
+        /* 注意：Motor_SetDuty 内部还会做一次死区补偿，所以前馈这里
+         * 要先把目标速度换算成"补偿前的占空比"，不能直接把死区加进去，
+         * 否则等于补偿了两遍，车会跑飞。 */
+        float ffL = ((vL / SPEED_MAX_MMS) * 1000.0f - (float)MOTOR_DEADZONE)
+                  * (1000.0f / (1000.0f - (float)MOTOR_DEADZONE));
+        float ffR = ((vR / SPEED_MAX_MMS) * 1000.0f - (float)MOTOR_DEADZONE)
+                  * (1000.0f / (1000.0f - (float)MOTOR_DEADZONE));
+
+        if (ffL < 0.0f) { ffL = 0.0f; }
+        if (ffR < 0.0f) { ffR = 0.0f; }
+
+        if (vL == 0.0f) { ffL = 0.0f; }
+        if (vR == 0.0f) { ffR = 0.0f; }
+
+        dutyL = (int16_t)(ffL + PID_Update(&pidL, vL, WheelEncoder_SpeedL(),
+                                           (float)CTRL_PERIOD_MS / 1000.0f));
+        dutyR = (int16_t)(ffR + PID_Update(&pidR, vR, WheelEncoder_SpeedR(),
+                                           (float)CTRL_PERIOD_MS / 1000.0f));
+    }
 
     /* 原地转向时两轮反向，占空比很小，容易卡在死区，
      * 这里给一个下限保证能转起来 */
@@ -570,8 +596,8 @@ int main(void)
     OLED_ShowString(2, 1, "DMP LOADING...  ");
     Serial_SendString("\r\n=== AEAI Car v3 ===\r\n");
 
-    PID_Init(&pidL, SPEED_KP, SPEED_KI, SPEED_KD, -1000.0f, 1000.0f);
-    PID_Init(&pidR, SPEED_KP, SPEED_KI, SPEED_KD, -1000.0f, 1000.0f);
+    PID_Init(&pidL, SPEED_KP, SPEED_KI, SPEED_KD, -250.0f, 250.0f);
+    PID_Init(&pidR, SPEED_KP, SPEED_KI, SPEED_KD, -250.0f, 250.0f);
     Nav_Init();
     Odom_Reset();
 
@@ -688,6 +714,7 @@ int main(void)
             Serial_SendString("vL=");    PrintInt((int32_t)WheelEncoder_SpeedL());
             Serial_SendString(" vR=");   PrintInt((int32_t)WheelEncoder_SpeedR());
             Serial_SendString(" tgt=");  PrintInt((int32_t)g_dbgTarget);
+            Serial_SendString(" m=");    PrintInt((int32_t)g_mode);
             Serial_SendString("\r\n");
         }
 #endif
