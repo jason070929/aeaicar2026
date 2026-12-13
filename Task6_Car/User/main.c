@@ -85,8 +85,8 @@
 
 /* 轮速 PID 参数（先按这套跑，抖了调小 kp，跟不上调大 kp） */
 #define SPEED_MAX_MMS        1150.0f  /* 满占空比时的空载速度，前馈用 */
-#define SPEED_KP             0.8f
-#define SPEED_KI             0.30f
+#define SPEED_KP             0.35f
+#define SPEED_KI             0.15f
 #define SPEED_KD             0.0f
 
 /* ---- 运行模式 ---- */
@@ -330,6 +330,46 @@ static void HandleCommand(void)
 }
 
 /* ============================================================
+ *  占空比 -> 速度 查找表（用 D 命令实测标定）
+ *
+ *      D=0    -> 0        （停）
+ *      D=281  -> 0        （起转点）
+ *      D=600  -> 478 mm/s
+ *      D=800  -> 778 mm/s
+ *      D=1000 -> 940 mm/s （满速）
+ *
+ *  为什么用表不用直线：这台电机的曲线是"下凸"的，低速段陡、
+ *  高速段平。用一条直线拟合，低速会多给、高速会少给，PID 就得
+ *  一直去补，补的过程就是振荡。
+ * ============================================================ */
+#define FF_POINTS   5U
+
+static const int16_t FF_DUTY[FF_POINTS]  = {    0, 281, 600, 800, 1000 };
+static const int16_t FF_SPEED[FF_POINTS] = {    0,   0, 478, 778,  940 };
+
+static float FeedForward(float target)
+{
+    uint8_t i;
+
+    if (target <= 0.0f) {
+        return 0.0f;
+    }
+
+    for (i = 1U; i < FF_POINTS; i++) {
+        if (target <= (float)FF_SPEED[i]) {
+            float span = (float)(FF_SPEED[i] - FF_SPEED[i - 1U]);
+
+            if (span < 1.0f) {
+                return (float)FF_DUTY[i];
+            }
+            return (float)FF_DUTY[i - 1U]
+                 + (target - (float)FF_SPEED[i - 1U]) / span
+                 * (float)(FF_DUTY[i] - FF_DUTY[i - 1U]);
+        }
+    }
+    return 1000.0f;
+}
+/* ============================================================
  *  10ms 控制环
  * ============================================================ */
 static void Control_Step(void)
@@ -425,13 +465,8 @@ static void Control_Step(void)
         /* 注意：Motor_SetDuty 内部还会做一次死区补偿，所以前馈这里
          * 要先把目标速度换算成"补偿前的占空比"，不能直接把死区加进去，
          * 否则等于补偿了两遍，车会跑飞。 */
-        float ffL = ((vL / SPEED_MAX_MMS) * 1000.0f - (float)MOTOR_DEADZONE)
-                  * (1000.0f / (1000.0f - (float)MOTOR_DEADZONE));
-        float ffR = ((vR / SPEED_MAX_MMS) * 1000.0f - (float)MOTOR_DEADZONE)
-                  * (1000.0f / (1000.0f - (float)MOTOR_DEADZONE));
-
-        if (ffL < 0.0f) { ffL = 0.0f; }
-        if (ffR < 0.0f) { ffR = 0.0f; }
+        float ffL = FeedForward(vL);
+        float ffR = FeedForward(vR);
 
         if (vL == 0.0f) { ffL = 0.0f; }
         if (vR == 0.0f) { ffR = 0.0f; }
@@ -616,8 +651,8 @@ int main(void)
     OLED_ShowString(2, 1, "DMP LOADING...  ");
     Serial_SendString("\r\n=== AEAI Car v3 ===\r\n");
 
-    PID_Init(&pidL, SPEED_KP, SPEED_KI, SPEED_KD, -250.0f, 250.0f);
-    PID_Init(&pidR, SPEED_KP, SPEED_KI, SPEED_KD, -250.0f, 250.0f);
+    PID_Init(&pidL, SPEED_KP, SPEED_KI, SPEED_KD, -120.0f, 120.0f);
+    PID_Init(&pidR, SPEED_KP, SPEED_KI, SPEED_KD, -120.0f, 120.0f);
     Nav_Init();
     Odom_Reset();
 
