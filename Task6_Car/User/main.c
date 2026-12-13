@@ -93,6 +93,7 @@
 #define MODE_STOP            0
 #define MODE_MANUAL          1
 #define MODE_GOTO            2
+#define MODE_RAW             3    /* 开环：直接给占空比，用来标定 */
 
 /* ============================================================
  *  全局状态
@@ -100,7 +101,8 @@
 static uint8_t  g_mode      = MODE_STOP;
 static uint8_t  g_manualPct = 0;          /* 手动速度百分比 0~100 */
 static float    g_manualYaw = 0.0f;
-static int16_t  g_dbgTarget = 0;   /* 串口观察用：当前目标速度 */
+static int16_t  g_dbgTarget = 0;
+static int16_t  g_rawDuty   = 0;   /* 开环占空比 */   /* 串口观察用：当前目标速度 */
 static uint8_t  g_dmpOk     = 0;
 static uint8_t  g_haveYaw   = 0;
 static float    g_yaw       = 0.0f;
@@ -353,6 +355,13 @@ static void Control_Step(void)
     /* ---- 3. 里程计 ---- */
     Odom_Update(dL, dR, g_yaw, WheelEncoder_GetPpm());
 
+    /* ---- 开环标定模式：直接给占空比，不跑闭环 ---- */
+    if (g_mode == MODE_RAW) {
+        Motor_SetDuty(g_rawDuty, g_rawDuty);
+        g_dbgTarget = g_rawDuty;
+        return;
+    }
+
     /* ---- 4. 决定 v、w ---- */
     if (g_lowBat || g_linkLost) {
         g_mode = MODE_STOP;
@@ -553,6 +562,17 @@ static void HandleDebugCmd(char *s)
         PID_SetGains(&pidL, kp, ki, kd);
         PID_SetGains(&pidR, kp, ki, kd);
         Serial_SendString("OK PID\r\n");
+
+    } else if (*p == 'D' || *p == 'd') {
+        p++;
+        g_rawDuty = (int16_t)ParseFloat(&p);
+        if (g_rawDuty > 1000)  { g_rawDuty = 1000; }
+        if (g_rawDuty < -1000) { g_rawDuty = -1000; }
+        g_srcSerial = 1;
+        g_mode      = MODE_RAW;
+        Serial_SendString("OK DUTY ");
+        PrintInt(g_rawDuty);
+        Serial_SendString("\r\n");
 
     } else if (*p == '?') {
         Serial_SendString("kp=");    PrintInt((int32_t)(pidL.kp * 100.0f));
