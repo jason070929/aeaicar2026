@@ -87,6 +87,14 @@ void WheelEncoder_Update(void)
 
     deltaL = (int16_t)(nowL - lastL);
     deltaR = (int16_t)(nowR - lastR);
+
+    /* 抗干扰限幅：10ms 内最多走 11mm（约 72 个脉冲），
+     * 电机换向瞬间会在编码器线上感应出毛刺，一次能读几百个，
+     * 不掐掉的话速度会瞬间飙到几千 mm/s，PID 直接被带飞。 */
+    if (deltaL > 150)  { deltaL = 150; }
+    if (deltaL < -150) { deltaL = -150; }
+    if (deltaR > 150)  { deltaR = 150; }
+    if (deltaR < -150) { deltaR = -150; }
     lastL  = nowL;
     lastR  = nowR;
 

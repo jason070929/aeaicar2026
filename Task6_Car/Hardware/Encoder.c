@@ -5,7 +5,7 @@
 #define ENC_RCC             RCC_APB2Periph_GPIOB
 #define ENC_PIN_A           GPIO_Pin_0
 #define ENC_PIN_B           GPIO_Pin_1
-#define ENC_PIN_SW          GPIO_Pin_15
+#define ENC_PIN_SW          GPIO_Pin_5
 
 #define BTN_DEBOUNCE_MS     10
 

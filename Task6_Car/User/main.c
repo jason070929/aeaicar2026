@@ -99,7 +99,7 @@
 static uint8_t  g_mode      = MODE_STOP;
 static uint8_t  g_manualPct = 0;          /* 手动速度百分比 0~100 */
 static float    g_manualYaw = 0.0f;
-static int16_t  g_dbgTarget = 0;   /* 串口观察用：当前目标速度 */       /* 手动直行时锁定的航向 */
+static int16_t  g_dbgTarget = 0;   /* 串口观察用：当前目标速度 */
 static uint8_t  g_dmpOk     = 0;
 static uint8_t  g_haveYaw   = 0;
 static float    g_yaw       = 0.0f;
