@@ -119,8 +119,12 @@ class SimCar(object):
 
     def pose(self):
         self.seq = (self.seq + 1) & 0xFFFF
+        # 和固件一致：高 4 位 = 模式，低 4 位 = 导航状态
+        nav = {'IDLE': 0, 'TURN': 1, 'DRIVE': 2, 'DONE': 3}.get(self.state, 0)
+        mode = 1 if self.state == 'MANUAL' else (0 if self.state == 'IDLE' else 2)
+        state = (mode << 4) | nav
         return P.Pose(self.seq, int(self.x), int(self.y),
-                      self.yaw, int(self.v), 0.0, 11800)
+                      self.yaw, int(self.v), 0.0, 11800, state)
 
 
 # ================================================================
@@ -511,6 +515,9 @@ class MainWindow(QMainWindow):
 
         self.btn_conn.setText('断开')
         self.map.reset()
+        self.last_seq = None
+        self.lost = 0
+        self.rx_frames = 0
         self.map.hint = '已连接 %s' % port
         self.map.update()
 
@@ -563,7 +570,9 @@ class MainWindow(QMainWindow):
         for p in poses:
             if self.last_seq is not None:
                 gap = (p.seq - self.last_seq) & 0xFFFF
-                if gap > 1:
+                # 正常丢失：gap 是几百以内。gap 极大说明板子重启/重连过，
+                # seq 从 0 重新计数，这时不能算丢包，直接重新同步。
+                if 1 < gap < 500:
                     self.lost += gap - 1
             self.last_seq = p.seq
             self.rx_frames += 1
@@ -586,8 +595,19 @@ class MainWindow(QMainWindow):
             self.lbls['vbat'].setText('%.2f V' % (self.pose.vbat / 1000.0))
             self.lbls['total'].setText('%d' % self.rx_frames)
 
-            state = getattr(self.source, 'car', None)
-            self.lbls['state'].setText(state.state if state else '--')
+            code = self.pose.state
+            mode = (code >> 4) & 0x0F
+            nav = code & 0x0F
+            names = ['IDLE', 'TURN', 'DRIVE', 'DONE']
+            if mode == 2:
+                txt = 'GOTO:' + (names[nav] if nav < 4 else '?')
+            elif mode == 1:
+                txt = 'MANUAL'
+            elif mode == 3:
+                txt = 'RAW'
+            else:
+                txt = 'STOP'
+            self.lbls['state'].setText(txt)
 
             total = self.rx_frames + self.lost
             self.lbls['lost'].setText('%.2f %%' % (100.0 * self.lost / max(1, total)))

@@ -743,7 +743,8 @@ int main(void)
             lastRep = now;
             Protocol_SendPose(Odom_X(), Odom_Y(), g_yaw,
                               WheelEncoder_SpeedAvg(),
-                              0.0f, g_vbat);
+                              0.0f, g_vbat,
+                              (uint8_t)((g_mode << 4) | (uint8_t)Nav_GetState()));
         }
 
         /* ---- 100ms ¶Áµç³Ø + Ë¢ÐÂÆÁÄ» ---- */

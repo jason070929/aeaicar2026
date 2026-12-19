@@ -135,7 +135,8 @@ void USART2_IRQHandler(void)
  *  ·¢Ò»Ö¡Î»×Ë
  * ============================================================ */
 void Protocol_SendPose(float xMm, float yMm, float yawDeg,
-                       float vMms, float wDps, uint16_t vbatMv)
+                       float vMms, float wDps, uint16_t vbatMv,
+                       uint8_t state)
 {
     uint8_t  buf[PROTO_UPLINK_LEN];
     int32_t  x, y;
@@ -178,9 +179,12 @@ void Protocol_SendPose(float xMm, float yMm, float yawDeg,
     buf[20] = (uint8_t)(vbatMv & 0xFF);
     buf[21] = (uint8_t)((vbatMv >> 8) & 0xFF);
 
-    crc = Protocol_Crc16(buf, 22);
-    buf[22] = (uint8_t)(crc & 0xFF);
-    buf[23] = (uint8_t)((crc >> 8) & 0xFF);
+    crc = Protocol_Crc16(buf, 23);
+    buf[22] = state;
+
+    crc = Protocol_Crc16(buf, 23);
+    buf[23] = (uint8_t)(crc & 0xFF);
+    buf[24] = (uint8_t)((crc >> 8) & 0xFF);
 
     Protocol_SendBuf(buf, PROTO_UPLINK_LEN);
 
