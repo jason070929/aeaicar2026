@@ -106,6 +106,8 @@ static int16_t  g_rawDuty   = 0;   /* ¿ª»·Õ¼¿Õ±È */   /* ´®¿Ú¹Û²ìÓÃ£ºµ±Ç°Ä¿±êËÙ¶
 static uint8_t  g_dmpOk     = 0;
 static uint8_t  g_haveYaw   = 0;
 static float    g_yaw       = 0.0f;
+static float    g_yawZero   = 0.0f;   /* ÉÏµçµÚÒ»Ö¡µÄ yaw£¬ÓÃ×÷Áãµã */
+static uint8_t  g_yawReady  = 0;
 static uint16_t g_vbat      = 12000;
 static uint8_t  g_lowBat    = 0;
 static uint8_t  g_linkLost  = 0;
@@ -388,7 +390,11 @@ static void Control_Step(void)
 
     /* ---- 2. º½Ïò ---- */
     if (g_dmpOk && DMP_ReadYaw(&yawLocal)) {
-        g_yaw     = yawLocal;
+        if (!g_yawReady) {
+            g_yawZero  = yawLocal;
+            g_yawReady = 1;
+        }
+        g_yaw     = Wrap180(yawLocal - g_yawZero);
         g_haveYaw = 1;
     }
 
@@ -658,6 +664,7 @@ int main(void)
 
     g_dmpOk = DMP_Init();
     if (g_dmpOk) {
+        OLED_Clear();
         Serial_SendString("DMP init OK\r\n");
     } else {
         OLED_Clear();
@@ -770,6 +777,8 @@ int main(void)
             Serial_SendString(" vR=");   PrintInt((int32_t)WheelEncoder_SpeedR());
             Serial_SendString(" tgt=");  PrintInt((int32_t)g_dbgTarget);
             Serial_SendString(" m=");    PrintInt((int32_t)g_mode);
+            Serial_SendString(" yaw=");  PrintInt((int32_t)g_yaw);
+            Serial_SendString(" dmp=");  PrintInt((int32_t)g_dmpOk);
             Serial_SendString("\r\n");
         }
 #endif
