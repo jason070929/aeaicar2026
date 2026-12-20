@@ -33,7 +33,7 @@
 
 /* ---- 安装方向：如果某侧正转时计数变小，把对应的改成 -1 ---- */
 #define ENC_LEFT_DIR         (+1)
-#define ENC_RIGHT_DIR        (+1)
+#define ENC_RIGHT_DIR        (-1)
 
 /* 一圈多少计数、一米多少计数（默认值，可被标定覆盖） */
 #define ENC_COUNTS_PER_REV   (ENC_PPR * 4.0f * ENC_GEAR_RATIO)
