@@ -419,7 +419,8 @@ class MainWindow(QMainWindow):
         self.lbls = {}
         rows = [('x', 'X 位置'), ('y', 'Y 位置'), ('yaw', '航向'),
                 ('v', '速度'), ('vbat', '电池'), ('state', '导航状态'),
-                ('fps', '帧率'), ('lost', '丢包率'), ('total', '总帧数')]
+                ('fps', '帧率'), ('lost', '丢包率'), ('total', '总帧数'),
+                ('cnt', '计数 L/R')]
         for i, (key, name) in enumerate(rows):
             grid.addWidget(QLabel(name), i // 2, (i % 2) * 2)
             lb = QLabel('--')
@@ -605,6 +606,7 @@ class MainWindow(QMainWindow):
             self.lbls['v'].setText('L%+4d R%+4d' % (self.pose.vL, self.pose.vR))
             self.lbls['vbat'].setText('%.2f V' % (self.pose.vbat / 1000.0))
             self.lbls['total'].setText('%d' % self.rx_frames)
+            self.lbls['cnt'].setText('%d / %d' % (self.pose.cntL, self.pose.cntR))
 
             code = self.pose.state
             mode = (code >> 4) & 0x0F
