@@ -136,8 +136,7 @@ void USART2_IRQHandler(void)
  * ============================================================ */
 void Protocol_SendPose(float xMm, float yMm, float yawDeg,
                        float vMms, float wDps, uint16_t vbatMv,
-                       uint8_t state, int16_t vL, int16_t vR,
-                       int32_t cntL, int32_t cntR)
+                       uint8_t state, int16_t vL, int16_t vR)
 {
     uint8_t  buf[PROTO_UPLINK_LEN];
     int32_t  x, y;
@@ -187,18 +186,9 @@ void Protocol_SendPose(float xMm, float yMm, float yawDeg,
     buf[25] = (uint8_t)((uint16_t)vR & 0xFF);
     buf[26] = (uint8_t)(((uint16_t)vR >> 8) & 0xFF);
 
-    buf[27] = (uint8_t)((uint32_t)cntL & 0xFF);
-    buf[28] = (uint8_t)(((uint32_t)cntL >> 8) & 0xFF);
-    buf[29] = (uint8_t)(((uint32_t)cntL >> 16) & 0xFF);
-    buf[30] = (uint8_t)(((uint32_t)cntL >> 24) & 0xFF);
-    buf[31] = (uint8_t)((uint32_t)cntR & 0xFF);
-    buf[32] = (uint8_t)(((uint32_t)cntR >> 8) & 0xFF);
-    buf[33] = (uint8_t)(((uint32_t)cntR >> 16) & 0xFF);
-    buf[34] = (uint8_t)(((uint32_t)cntR >> 24) & 0xFF);
-
-    crc = Protocol_Crc16(buf, 35);
-    buf[35] = (uint8_t)(crc & 0xFF);
-    buf[36] = (uint8_t)((crc >> 8) & 0xFF);
+    crc = Protocol_Crc16(buf, 27);
+    buf[27] = (uint8_t)(crc & 0xFF);
+    buf[28] = (uint8_t)((crc >> 8) & 0xFF);
 
     Protocol_SendBuf(buf, PROTO_UPLINK_LEN);
 
