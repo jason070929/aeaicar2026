@@ -751,9 +751,7 @@ int main(void)
                               0.0f, g_vbat,
                               (uint8_t)((g_mode << 4) | (uint8_t)Nav_GetState()),
                               (int16_t)WheelEncoder_SpeedL(),
-                              (int16_t)WheelEncoder_SpeedR(),
-                              WheelEncoder_TotalL(),
-                              WheelEncoder_TotalR());
+                              (int16_t)WheelEncoder_SpeedR());
         }
 
         /* ---- 100ms ¶Áµç³Ø + Ë¢ÐÂÆÁÄ» ---- */
