@@ -72,7 +72,7 @@
  * 只有编码器速度环调好之前才需要它。 */
 #define TRIM_LEFT            1.00f
 #define TRIM_RIGHT           1.00f
-#define HEADING_KP           0.0f    /* 临时关闭航向环，单独验证两轮速度环能否走直 */
+#define HEADING_KP           3.5f    /* 手动直行时的航向保持 P */
 #define HEADING_W_MAX        30.0f   /* 航向保持最大修正角速度 */
 
 /* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
@@ -434,7 +434,7 @@ static void Control_Step(void)
         float herr;
         tv = MANUAL_VMAX_MMS * (float)g_manualPct / 100.0f;
         herr = Wrap180(g_manualYaw - g_yaw);
-        tw = ClampF(herr * HEADING_KP, -HEADING_W_MAX, HEADING_W_MAX);
+        tw = ClampF(-herr * HEADING_KP, -HEADING_W_MAX, HEADING_W_MAX);   /* 实测反了：取负号 */
         break;
     }
 
