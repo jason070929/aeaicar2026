@@ -28,7 +28,7 @@ CRC16-CCITT：多项式 0x1021，初值 0xFFFF，不反转（和 C 版逐位一�
 
 import struct
 
-UPLINK_LEN = 25
+UPLINK_LEN = 29
 DOWNLINK_LEN = 16
 
 TYPE_POSE = 0x01
@@ -37,6 +37,7 @@ CMD_GOTO = 0x10
 CMD_MANUAL = 0x11
 CMD_STOP = 0x12
 CMD_HEARTBEAT = 0x13
+CMD_RAW = 0x14      # 开环占空比，param = 0~100%
 
 HEAD0 = 0xAA
 HEAD1 = 0x55
@@ -68,9 +69,9 @@ def pack_command(cmd_type: int, tx: int = 0, ty: int = 0, param: int = 0) -> byt
 class Pose(object):
     """一帧位姿"""
 
-    __slots__ = ('seq', 'x', 'y', 'yaw', 'v', 'w', 'vbat', 'state')
+    __slots__ = ('seq', 'x', 'y', 'yaw', 'v', 'w', 'vbat', 'state', 'vL', 'vR')
 
-    def __init__(self, seq, x, y, yaw, v, w, vbat, state=0):
+    def __init__(self, seq, x, y, yaw, v, w, vbat, state=0, vL=0, vR=0):
         self.seq = seq
         self.x = x
         self.y = y
@@ -79,6 +80,8 @@ class Pose(object):
         self.w = w
         self.vbat = vbat
         self.state = state
+        self.vL = vL
+        self.vR = vR
 
     def __repr__(self):
         return ('Pose(seq=%d, x=%d, y=%d, yaw=%.1f, v=%d, vbat=%d)'
@@ -127,16 +130,17 @@ class FrameParser(object):
                 break       # 还没收够一帧，等更多数据
 
             frame = bytes(self.buf[:UPLINK_LEN])
-            crc_calc = crc16(frame[:23])
-            crc_recv = struct.unpack('<H', frame[23:25])[0]
+            crc_calc = crc16(frame[:27])
+            crc_recv = struct.unpack('<H', frame[27:29])[0]
 
             if crc_calc != crc_recv:
                 del self.buf[0]
                 self.bad += 1
                 continue
 
-            seq, x, y, yaw, v, w, vbat, state = struct.unpack('<HiihhhHB', frame[4:23])
-            poses.append(Pose(seq, x, y, yaw / 10.0, v, w / 10.0, vbat, state))
+            seq, x, y, yaw, v, w, vbat, state, vL, vR = struct.unpack('<HiihhhHBhh', frame[4:27])
+            poses.append(Pose(seq, x, y, yaw / 10.0, v, w / 10.0, vbat, state,
+                              vL, vR))
             self.good += 1
             del self.buf[:UPLINK_LEN]
 

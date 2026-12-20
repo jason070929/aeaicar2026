@@ -324,6 +324,11 @@ static void HandleCommand(void)
             PID_Reset(&pidR);
             break;
 
+        case CMD_RAW:
+            g_rawDuty = (int16_t)param * 10;
+            g_mode    = MODE_RAW;
+            break;
+
         case CMD_HEARTBEAT:
             /* 心跳只用来刷新 LinkTick，不动状态 */
             break;
@@ -744,7 +749,9 @@ int main(void)
             Protocol_SendPose(Odom_X(), Odom_Y(), g_yaw,
                               WheelEncoder_SpeedAvg(),
                               0.0f, g_vbat,
-                              (uint8_t)((g_mode << 4) | (uint8_t)Nav_GetState()));
+                              (uint8_t)((g_mode << 4) | (uint8_t)Nav_GetState()),
+                              (int16_t)WheelEncoder_SpeedL(),
+                              (int16_t)WheelEncoder_SpeedR());
         }
 
         /* ---- 100ms 读电池 + 刷新屏幕 ---- */

@@ -124,7 +124,8 @@ class SimCar(object):
         mode = 1 if self.state == 'MANUAL' else (0 if self.state == 'IDLE' else 2)
         state = (mode << 4) | nav
         return P.Pose(self.seq, int(self.x), int(self.y),
-                      self.yaw, int(self.v), 0.0, 11800, state)
+                      self.yaw, int(self.v), 0.0, 11800, state,
+                      int(self.v), int(self.v))
 
 
 # ================================================================
@@ -388,6 +389,10 @@ class MainWindow(QMainWindow):
         self.btn_manual.clicked.connect(self._send_manual)
         vv.addWidget(self.btn_manual)
 
+        self.btn_raw = QPushButton('开环占空比（标定用）')
+        self.btn_raw.clicked.connect(self._send_raw)
+        vv.addWidget(self.btn_raw)
+
         self.btn_stop = QPushButton('急  停')
         self.btn_stop.setObjectName('danger')
         self.btn_stop.clicked.connect(self._send_stop)
@@ -541,6 +546,12 @@ class MainWindow(QMainWindow):
         self.source.send(P.pack_command(P.CMD_MANUAL, 0, 0,
                                         self.slider.value()))
 
+    def _send_raw(self):
+        """开环占空比：直接用滑条的百分比当占空比（绕开 PID）"""
+        if self.source is None:
+            return
+        self.source.send(P.pack_command(P.CMD_RAW, 0, 0, self.slider.value()))
+
     def _send_stop(self):
         if self.source is None:
             return
@@ -591,7 +602,7 @@ class MainWindow(QMainWindow):
             self.lbls['x'].setText('%+7d mm' % self.pose.x)
             self.lbls['y'].setText('%+7d mm' % self.pose.y)
             self.lbls['yaw'].setText('%+7.1f °' % self.pose.yaw)
-            self.lbls['v'].setText('%+5d mm/s' % self.pose.v)
+            self.lbls['v'].setText('L%+4d R%+4d' % (self.pose.vL, self.pose.vR))
             self.lbls['vbat'].setText('%.2f V' % (self.pose.vbat / 1000.0))
             self.lbls['total'].setText('%d' % self.rx_frames)
 

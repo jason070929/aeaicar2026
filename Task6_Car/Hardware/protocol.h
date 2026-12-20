@@ -41,7 +41,7 @@
  *  CRC16-CCITT：多项式 0x1021，初值 0xFFFF，不反转
  * ============================================================ */
 
-#define PROTO_UPLINK_LEN      25U
+#define PROTO_UPLINK_LEN      29U
 #define PROTO_DOWNLINK_LEN    16U
 
 #define PROTO_TYPE_POSE       0x01U
@@ -50,13 +50,14 @@
 #define CMD_MANUAL            0x11U
 #define CMD_STOP              0x12U
 #define CMD_HEARTBEAT         0x13U
+#define CMD_RAW               0x14U    /* 开环占空比（param=0~100%） */
 
 void     Protocol_Init(void);
 
 /* 发一帧位姿（内部做单位换算与限幅） */
 void     Protocol_SendPose(float xMm, float yMm, float yawDeg,
                            float vMms, float wDps, uint16_t vbatMv,
-                           uint8_t state);
+                           uint8_t state, int16_t vL, int16_t vR);
 
 /* 非阻塞取一条命令，取到返回 1 */
 uint8_t  Protocol_PollCommand(uint8_t *type, int32_t *tx, int32_t *ty,
