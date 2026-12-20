@@ -124,30 +124,38 @@ class FrameParser(object):
             if len(self.buf) < 4:
                 break
 
-            if self.buf[2] != UPLINK_LEN:
+            # 兼容两种长度：29 字节（旧固件，无计数）和 37 字节（新固件，带计数）
+            n = self.buf[2]
+            if n not in (29, 37):
                 # 长度不对，丢掉这个帧头重新找
                 del self.buf[0]
                 self.bad += 1
                 continue
 
-            if len(self.buf) < UPLINK_LEN:
+            if len(self.buf) < n:
                 break       # 还没收够一帧，等更多数据
 
-            frame = bytes(self.buf[:UPLINK_LEN])
-            crc_calc = crc16(frame[:35])
-            crc_recv = struct.unpack('<H', frame[35:37])[0]
+            frame = bytes(self.buf[:n])
+            crc_calc = crc16(frame[:n - 2])
+            crc_recv = struct.unpack('<H', frame[n - 2:n])[0]
 
             if crc_calc != crc_recv:
                 del self.buf[0]
                 self.bad += 1
                 continue
 
-            (seq, x, y, yaw, v, w, vbat, state, vL, vR,
-             cntL, cntR) = struct.unpack('<HiihhhHBhhii', frame[4:35])
+            if n == 37:
+                (seq, x, y, yaw, v, w, vbat, state, vL, vR,
+                 cntL, cntR) = struct.unpack('<HiihhhHBhhii', frame[4:35])
+            else:
+                (seq, x, y, yaw, v, w, vbat, state, vL, vR) = \
+                    struct.unpack('<HiihhhHBhh', frame[4:27])
+                cntL = cntR = 0
+
             poses.append(Pose(seq, x, y, yaw / 10.0, v, w / 10.0, vbat, state,
                               vL, vR, cntL, cntR))
             self.good += 1
-            del self.buf[:UPLINK_LEN]
+            del self.buf[:n]
 
         return poses
 
