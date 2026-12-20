@@ -97,7 +97,7 @@ void Nav_Update(float x, float y, float yaw)
             outW  = 0.0f;
         } else {
             outV = 0.0f;
-            outW = Nav_Clamp(err * NAV_KP_TURN,
+            outW = Nav_Clamp(-err * NAV_KP_TURN,   /* 和手动航向环一致：取负号 */
                              -NAV_W_TURN_MAX_DPS, NAV_W_TURN_MAX_DPS);
         }
         break;
@@ -133,7 +133,7 @@ void Nav_Update(float x, float y, float yaw)
             outV *= 0.35f;
         }
 
-        outW = Nav_Clamp(err * NAV_KP_HEADING,
+        outW = Nav_Clamp(-err * NAV_KP_HEADING,   /* 同上，取负号 */
                          -NAV_W_MAX_DPS, NAV_W_MAX_DPS);
         break;
     }
