@@ -476,8 +476,8 @@ static void Control_Step(void)
         /* 注意：Motor_SetDuty 内部还会做一次死区补偿，所以前馈这里
          * 要先把目标速度换算成"补偿前的占空比"，不能直接把死区加进去，
          * 否则等于补偿了两遍，车会跑飞。 */
-        float ffL = FeedForward(vL);
-        float ffR = FeedForward(vR);
+        float ffL = (vL >= 0.0f) ? FeedForward(vL) : -FeedForward(-vL);
+        float ffR = (vR >= 0.0f) ? FeedForward(vR) : -FeedForward(-vR);
 
         if (vL == 0.0f) { ffL = 0.0f; }
         if (vR == 0.0f) { ffR = 0.0f; }
@@ -491,10 +491,10 @@ static void Control_Step(void)
     /* 原地转向时两轮反向，占空比很小，容易卡在死区，
      * 这里给一个下限保证能转起来 */
     if (tv == 0.0f) {
-        if (dutyL > 0 && dutyL < 120)  { dutyL = 120; }
-        if (dutyL < 0 && dutyL > -120) { dutyL = -120; }
-        if (dutyR > 0 && dutyR < 120)  { dutyR = 120; }
-        if (dutyR < 0 && dutyR > -120) { dutyR = -120; }
+        if (dutyL > 0 && dutyL < 450)  { dutyL = 450; }
+        if (dutyL < 0 && dutyL > -450) { dutyL = -450; }
+        if (dutyR > 0 && dutyR < 450)  { dutyR = 450; }
+        if (dutyR < 0 && dutyR > -450) { dutyR = -450; }
     }
 
     /* ---- 7. 输出 ---- */
