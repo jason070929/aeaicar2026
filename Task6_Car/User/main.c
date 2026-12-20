@@ -457,7 +457,9 @@ static void Control_Step(void)
     }
 
     /* ---- 6. 速度 PID ---- */
-    if (g_mode == MODE_STOP) {
+    if (g_mode == MODE_STOP ||
+        (g_mode == MODE_GOTO && Nav_GetState() == NAV_DONE)) {
+        /* 到位后直接停电机，不要让速度环去追 0 速（会在目标点来回抽） */
         PID_Reset(&pidL);
         PID_Reset(&pidR);
         Motor_Stop();
@@ -490,7 +492,7 @@ static void Control_Step(void)
 
     /* 原地转向时两轮反向，占空比很小，容易卡在死区，
      * 这里给一个下限保证能转起来 */
-    if (tv == 0.0f) {
+    if (tv == 0.0f && tw != 0.0f) {
         if (dutyL > 0 && dutyL < 450)  { dutyL = 450; }
         if (dutyL < 0 && dutyL > -450) { dutyL = -450; }
         if (dutyR > 0 && dutyR < 450)  { dutyR = 450; }

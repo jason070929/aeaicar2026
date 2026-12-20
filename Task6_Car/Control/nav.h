@@ -31,9 +31,9 @@ typedef enum {
 
 /* ---- 调参区：现场只动这几个 ---- */
 #define NAV_VMAX_MMS        450.0f   /* 巡航速度 */
-#define NAV_VMIN_MMS        110.0f   /* 最低速度，太小会走走停停 */
-#define NAV_SLOW_DIST_MM    350.0f   /* 距目标多远开始减速 */
-#define NAV_DIST_TOL_MM      40.0f   /* 到位容差（4cm 算到） */
+#define NAV_VMIN_MMS        320.0f   /* 最低速度，太小会走走停停 */
+#define NAV_SLOW_DIST_MM    180.0f   /* 距目标多远开始减速 */
+#define NAV_DIST_TOL_MM      70.0f   /* 到位容差（4cm 算到） */
 #define NAV_YAW_TOL_DEG       2.5f   /* 转向完成容差 */
 #define NAV_KP_TURN           2.0f   /* 转向 P：每度误差给多少 deg/s */
 #define NAV_KP_HEADING        3.0f   /* 直行纠偏 P */
