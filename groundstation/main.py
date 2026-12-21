@@ -322,6 +322,13 @@ class MainWindow(QMainWindow):
         self.data_yaw = deque(maxlen=400)
         self.t0 = time.time()
 
+        # 5m 直线自测 / 自动演示 的状态
+        self.test5m = None
+        self.demo_pts = None
+        self.demo_idx = 0
+        self.demo_t0 = 0.0
+        self.demo_armed = False
+
         self._build_ui()
         self._start_sim()          # 默认进演示模式，先看界面
 
@@ -403,6 +410,21 @@ class MainWindow(QMainWindow):
         vv.addWidget(self.btn_reset)
 
         v.addWidget(g)
+        v.addSpacing(6)
+
+        g2 = QGroupBox('测试 / 演示')
+        vv2 = QVBoxLayout(g2)
+        self.btn_test5m = QPushButton('5m 直线自测')
+        self.btn_test5m.clicked.connect(self._start_5m_test)
+        vv2.addWidget(self.btn_test5m)
+        self.btn_demo = QPushButton('自动演示（走一圈）')
+        self.btn_demo.clicked.connect(self._start_auto_demo)
+        vv2.addWidget(self.btn_demo)
+        self.lbl_test = QLabel('—')
+        self.lbl_test.setWordWrap(True)
+        self.lbl_test.setObjectName('tip')
+        vv2.addWidget(self.lbl_test)
+        v.addWidget(g2)
         v.addSpacing(6)
 
         tip = QLabel('提示：点击中间地图任意位置，\n车会开向该点。')
@@ -558,6 +580,10 @@ class MainWindow(QMainWindow):
         self.source.send(P.pack_command(P.CMD_RAW, 0, 0, self.slider.value()))
 
     def _send_stop(self):
+        self.test5m = None
+        self.demo_pts = None
+        if hasattr(self, 'lbl_test'):
+            self.lbl_test.setText('—')
         if self.source is None:
             return
         self.source.send(P.pack_command(P.CMD_STOP))
@@ -575,6 +601,89 @@ class MainWindow(QMainWindow):
         self.last_seq = None
         self.map.hint = '已归零：位置与航向清零'
         self.map.update()
+
+    # ---------------------------------------------- 5m 直线自测
+    def _start_5m_test(self):
+        """记下起点 → 发 直行 100% → 每帧算投影距离/横向偏移 → 到 5m 自动停并报 δ"""
+        if self.source is None or self.pose is None:
+            return
+        p = self.pose
+        self.test5m = {'x0': p.x, 'y0': p.y, 'yaw0': p.yaw,
+                       'maxyaw': 0.0, 'done': False, 't0': time.time()}
+        self.demo_pts = None
+        self.slider.setValue(100)
+        self.source.send(P.pack_command(P.CMD_MANUAL, 0, 0, 100))
+        self.lbl_test.setText('5m 自测中…')
+
+    def _update_5m_test(self):
+        t = self.test5m
+        if t is None or t['done']:
+            return
+        dx = self.pose.x - t['x0']
+        dy = self.pose.y - t['y0']
+        a = math.radians(t['yaw0'])
+        s = dx * math.cos(a) + dy * math.sin(a)          # 沿初始航向的投影
+        d = -dx * math.sin(a) + dy * math.cos(a)         # 横向偏移
+        dev = abs(((self.pose.yaw - t['yaw0'] + 180.0) % 360.0) - 180.0)
+        if dev > t['maxyaw']:
+            t['maxyaw'] = dev
+        if s >= 5000.0:
+            if self.source is not None:
+                self.source.send(P.pack_command(P.CMD_STOP))
+            t['done'] = True
+            delta = math.degrees(math.atan2(abs(d), s))
+            self.lbl_test.setText(
+                '5m 直线：s=%.2fm  横偏 %.1fcm\nδ=%.2f°（最大航向偏差 %.1f°）'
+                % (s / 1000.0, abs(d) / 10.0, delta, t['maxyaw']))
+        elif time.time() - t['t0'] > 30.0:
+            t['done'] = True
+            self.lbl_test.setText('5m 自测超时（30s 只走了 %.2fm）' % (s / 1000.0))
+
+    # ---------------------------------------------- 自动演示
+    def _start_auto_demo(self):
+        """从当前位置出发，沿车头方向画一个 60cm 的正方形，依次走完 4 个点"""
+        if self.source is None or self.pose is None:
+            return
+        p = self.pose
+        a = math.radians(p.yaw)
+        fx, fy = math.cos(a), math.sin(a)       # 车头方向
+        lx, ly = -math.sin(a), math.cos(a)      # 左侧方向
+        side = 600.0
+        pts = []
+        for u, v in ((side, 0.0), (side, side), (0.0, side), (0.0, 0.0)):
+            pts.append((p.x + u * fx + v * lx, p.y + u * fy + v * ly))
+        self.test5m = None
+        self.demo_pts = pts
+        self.demo_idx = 0
+        self._goto_demo(0)
+
+    def _goto_demo(self, i):
+        x, y = self.demo_pts[i]
+        self.source.send(P.pack_command(P.CMD_GOTO, int(x), int(y)))
+        self.demo_t0 = time.time()
+        self.demo_armed = False
+        self.lbl_test.setText('自动演示 %d/%d → (%d, %d)'
+                              % (i + 1, len(self.demo_pts), int(x), int(y)))
+
+    def _demo_step(self):
+        if self.demo_pts is None:
+            return
+        code = self.pose.state
+        mode = (code >> 4) & 0x0F
+        nav = code & 0x0F
+        if mode == 2 and nav in (1, 2):
+            self.demo_armed = True       # 看到 TURN/DRIVE 才认后面的 DONE
+        elif mode == 2 and nav == 3 and self.demo_armed:
+            self.demo_armed = False
+            self.demo_idx += 1
+            if self.demo_idx >= len(self.demo_pts):
+                self.demo_pts = None
+                self.lbl_test.setText('自动演示完成 ✓')
+            else:
+                self._goto_demo(self.demo_idx)
+        elif time.time() - self.demo_t0 > 40.0:
+            self.demo_pts = None
+            self.lbl_test.setText('自动演示超时，已中止')
 
     def _heartbeat(self):
         if self.source is not None and self.source.is_serial:
@@ -637,6 +746,12 @@ class MainWindow(QMainWindow):
             else:
                 txt = 'STOP'
             self.lbls['state'].setText(txt)
+
+            try:
+                self._update_5m_test()
+                self._demo_step()
+            except Exception:
+                pass          # 创意功能出错绝不能影响主显示
 
             total = self.rx_frames + self.lost
             self.lbls['lost'].setText('%.2f %%' % (100.0 * self.lost / max(1, total)))
