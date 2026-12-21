@@ -72,8 +72,8 @@
  * 只有编码器速度环调好之前才需要它。 */
 #define TRIM_LEFT            1.00f
 #define TRIM_RIGHT           1.00f
-#define HEADING_KP           3.5f    /* 手动直行时的航向保持 P */
-#define HEADING_KI           0.8f    /* 航向保持 I：消掉"总向右偏一点"的静差 */
+#define HEADING_KP           5.0f    /* 手动直行时的航向保持 P */
+#define HEADING_KI           2.5f    /* 航向保持 I：消掉"总向右偏一点"的静差（加大，快速收敛） */
 #define HEADING_W_MAX        30.0f   /* 航向保持最大修正角速度 */
 
 /* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
@@ -312,7 +312,6 @@ static void HandleCommand(void)
             }
             g_manualPct = param;
             g_manualYaw = g_yaw;        /* 以当前航向为直行基准 */
-            g_headingI  = 0.0f;
             PID_Reset(&pidL);
             PID_Reset(&pidR);
             g_mode = MODE_MANUAL;
@@ -475,7 +474,6 @@ static void Control_Step(void)
     if (g_mode == MODE_STOP ||
         (g_mode == MODE_GOTO && Nav_GetState() == NAV_DONE)) {
         /* 到位后直接停电机，不要让速度环去追 0 速（会在目标点来回抽） */
-        g_headingI = 0.0f;
         PID_Reset(&pidL);
         PID_Reset(&pidR);
         Motor_Stop();

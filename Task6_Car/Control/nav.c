@@ -90,10 +90,15 @@ void Nav_Update(float x, float y, float yaw)
 
     switch (state) {
     case NAV_TURN: {
-        err = Nav_Wrap180(targetYaw - yaw);
+        /* 用当前点到目标的实时方位（原代码用开机时算的 targetYaw，临近目标重对准会指错） */
+        dx      = targetX - x;
+        dy      = targetY - y;
+        bearing = atan2f(dy, dx) * NAV_RAD2DEG;
+        err     = Nav_Wrap180(bearing - yaw);
 
         if (err < NAV_YAW_TOL_DEG && err > -NAV_YAW_TOL_DEG) {
             state = NAV_DRIVE;          /* 对准了，进入直行段 */
+            headI = 0.0f;
             outV  = 0.0f;
             outW  = 0.0f;
         } else {
@@ -119,6 +124,15 @@ void Nav_Update(float x, float y, float yaw)
         /* 边走边纠偏：目标方位会随位置变化，所以每周期重算 */
         bearing = atan2f(dy, dx) * NAV_RAD2DEG;
         err     = Nav_Wrap180(bearing - yaw);
+
+        /* 快到目标但偏得太多：转弯半径不够就会绕着目标转圈 → 先停车原地对准，再重走 */
+        if (dist < 320.0f && (err > 30.0f || err < -30.0f)) {
+            state = NAV_TURN;
+            headI = 0.0f;
+            outV  = 0.0f;
+            outW  = 0.0f;
+            break;
+        }
 
         outV = NAV_VMAX_MMS;
         if (dist < NAV_SLOW_DIST_MM) {
