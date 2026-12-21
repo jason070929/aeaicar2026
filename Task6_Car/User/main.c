@@ -73,6 +73,7 @@
 #define TRIM_LEFT            1.00f
 #define TRIM_RIGHT           1.00f
 #define HEADING_KP           3.5f    /* 手动直行时的航向保持 P */
+#define HEADING_KI           0.8f    /* 航向保持 I：消掉"总向右偏一点"的静差 */
 #define HEADING_W_MAX        30.0f   /* 航向保持最大修正角速度 */
 
 /* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
@@ -101,6 +102,7 @@
 static uint8_t  g_mode      = MODE_STOP;
 static uint8_t  g_manualPct = 0;          /* 手动速度百分比 0~100 */
 static float    g_manualYaw = 0.0f;
+static float    g_headingI  = 0.0f;   /* 航向环积分项 */
 static int16_t  g_dbgTarget = 0;
 static int16_t  g_rawDuty   = 0;   /* 开环占空比 */   /* 串口观察用：当前目标速度 */
 static uint8_t  g_dmpOk     = 0;
@@ -310,6 +312,7 @@ static void HandleCommand(void)
             }
             g_manualPct = param;
             g_manualYaw = g_yaw;        /* 以当前航向为直行基准 */
+            g_headingI  = 0.0f;
             PID_Reset(&pidL);
             PID_Reset(&pidR);
             g_mode = MODE_MANUAL;
@@ -327,6 +330,16 @@ static void HandleCommand(void)
         case CMD_RAW:
             g_rawDuty = (int16_t)param * 10;
             g_mode    = MODE_RAW;
+            break;
+
+        case CMD_RESET_POSE:            /* 地面站归零：里程计 + yaw 零点一起清 */
+            Odom_Reset();
+            WheelEncoder_Reset();
+            g_yawReady  = 0;            /* 下一帧 DMP 重新取 yaw 零点 */
+            g_headingI  = 0.0f;
+            g_manualYaw = 0.0f;
+            g_manualPct = 0;
+            g_mode      = MODE_STOP;
             break;
 
         case CMD_HEARTBEAT:
@@ -434,7 +447,9 @@ static void Control_Step(void)
         float herr;
         tv = MANUAL_VMAX_MMS * (float)g_manualPct / 100.0f;
         herr = Wrap180(g_manualYaw - g_yaw);
-        tw = ClampF(-herr * HEADING_KP, -HEADING_W_MAX, HEADING_W_MAX);   /* 实测反了：取负号 */
+        g_headingI += herr * ((float)CTRL_PERIOD_MS / 1000.0f) * HEADING_KI;
+        g_headingI = ClampF(g_headingI, -HEADING_W_MAX, HEADING_W_MAX);
+        tw = ClampF(-(herr * HEADING_KP + g_headingI), -HEADING_W_MAX, HEADING_W_MAX);   /* 取负号；+I 消静差 */
         break;
     }
 
@@ -460,6 +475,7 @@ static void Control_Step(void)
     if (g_mode == MODE_STOP ||
         (g_mode == MODE_GOTO && Nav_GetState() == NAV_DONE)) {
         /* 到位后直接停电机，不要让速度环去追 0 速（会在目标点来回抽） */
+        g_headingI = 0.0f;
         PID_Reset(&pidL);
         PID_Reset(&pidR);
         Motor_Stop();
@@ -762,7 +778,7 @@ int main(void)
         if ((uint32_t)(now - lastBat) >= 100U) {
             lastBat = now;
             g_vbat  = Battery_ReadMv();
-            if (g_vbat > 15000U) { g_lowBat = 0; } else { g_lowBat = Battery_IsLow(); }
+            g_lowBat = 0;   /* PA4 未接分压：浮空 ADC 读数乱跳会误触发低压停车，暂关低压保护 */
         }
 
         if ((uint32_t)(now - lastDisp) >= DISP_PERIOD_MS) {

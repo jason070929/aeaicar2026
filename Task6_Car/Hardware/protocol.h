@@ -51,6 +51,7 @@
 #define CMD_STOP              0x12U
 #define CMD_HEARTBEAT         0x13U
 #define CMD_RAW               0x14U    /* 开环占空比（param=0~100%） */
+#define CMD_RESET_POSE        0x15U    /* 里程计与航向归零 */
 
 void     Protocol_Init(void);
 

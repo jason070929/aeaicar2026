@@ -16,6 +16,7 @@ static float    targetY = 0.0f;
 static float    targetYaw = 0.0f;
 static float    outV    = 0.0f;
 static float    outW    = 0.0f;
+static float    headI   = 0.0f;   /* 直行段航向积分（消静差） */
 static uint32_t startTick = 0;
 static uint8_t  timeout = 0;
 
@@ -133,7 +134,9 @@ void Nav_Update(float x, float y, float yaw)
             outV *= 0.35f;
         }
 
-        outW = Nav_Clamp(-err * NAV_KP_HEADING,   /* 同上，取负号 */
+        headI += err * 0.01f * NAV_KI_HEADING;
+        headI = Nav_Clamp(headI, -NAV_W_MAX_DPS, NAV_W_MAX_DPS);
+        outW = Nav_Clamp(-(err * NAV_KP_HEADING + headI),   /* 同上，取负号；+I 消静差 */
                          -NAV_W_MAX_DPS, NAV_W_MAX_DPS);
         break;
     }

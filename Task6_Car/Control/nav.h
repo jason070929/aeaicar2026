@@ -37,6 +37,7 @@ typedef enum {
 #define NAV_YAW_TOL_DEG       2.5f   /* 转向完成容差 */
 #define NAV_KP_TURN           2.0f   /* 转向 P：每度误差给多少 deg/s */
 #define NAV_KP_HEADING        3.0f   /* 直行纠偏 P */
+#define NAV_KI_HEADING        0.8f   /* 直行纠偏 I（消静差） */
 #define NAV_W_TURN_MAX_DPS   50.0f   /* 原地转向最大角速度 */
 #define NAV_W_MAX_DPS        35.0f   /* 直行时最大纠偏角速度 */
 #define NAV_TIMEOUT_MS      30000U   /* 一段导航最多 30 秒，超时停车 */

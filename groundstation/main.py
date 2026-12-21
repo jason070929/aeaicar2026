@@ -398,6 +398,10 @@ class MainWindow(QMainWindow):
         self.btn_stop.clicked.connect(self._send_stop)
         vv.addWidget(self.btn_stop)
 
+        self.btn_reset = QPushButton('归零（位置 + 航向）')
+        self.btn_reset.clicked.connect(self._send_reset)
+        vv.addWidget(self.btn_reset)
+
         v.addWidget(g)
         v.addSpacing(6)
 
@@ -559,6 +563,18 @@ class MainWindow(QMainWindow):
         self.source.send(P.pack_command(P.CMD_STOP))
         self.map.target = None
         self.slider.setValue(0)
+
+    def _send_reset(self):
+        """告诉固件把里程计和 yaw 清零（CMD_RESET_POSE），地面站同时清轨迹"""
+        if self.source is None:
+            return
+        self.source.send(P.pack_command(P.CMD_RESET_POSE))
+        self.map.reset()
+        self.data_v.clear()
+        self.data_yaw.clear()
+        self.last_seq = None
+        self.map.hint = '已归零：位置与航向清零'
+        self.map.update()
 
     def _heartbeat(self):
         if self.source is not None and self.source.is_serial:
