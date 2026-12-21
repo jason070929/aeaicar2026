@@ -101,7 +101,7 @@ void Nav_Update(float x, float y, float yaw)
         if (turnSettling) {
             /* 已经进入停稳计时：不管 err 在停的过程中是否飘出容差，都等它走完再进 DRIVE。
                （否则会 进容差→停→漂出→又转 来回鬼畜摆动） */
-            if (turnSettle < 15) {
+            if (turnSettle < 35) {   /* 350ms 停稳 */
                 turnSettle++;
                 outV = 0.0f;
                 outW = 0.0f;

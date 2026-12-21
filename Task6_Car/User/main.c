@@ -300,6 +300,7 @@ static void HandleCommand(void)
     while (Protocol_PollCommand(&type, &tx, &ty, &param)) {
         switch (type) {
         case CMD_GOTO:
+            g_cmdV = 0.0f;
             PID_Reset(&pidL);
             PID_Reset(&pidR);
             Nav_Start((float)tx, (float)ty,
@@ -444,6 +445,18 @@ static void Control_Step(void)
             tv = 0.0f;
             tw = 0.0f;
         }
+        /* 直行段也软启动：从 0 斜坡到目标速度，别一进 DRIVE 就给满 450 */
+        if (tv > 0.0f) {
+            if (g_cmdV < tv) {
+                g_cmdV += 15.0f;
+                if (g_cmdV > tv) { g_cmdV = tv; }
+            } else {
+                g_cmdV = tv;
+            }
+            tv = g_cmdV;
+        } else {
+            g_cmdV = 0.0f;
+        }
         break;
 
     case MODE_MANUAL: {
@@ -523,10 +536,10 @@ static void Control_Step(void)
     /* 原地转向时两轮反向，占空比很小，容易卡在死区，
      * 这里给一个下限保证能转起来 */
     if (tv == 0.0f && tw != 0.0f) {
-        if (dutyL > 0 && dutyL < 450)  { dutyL = 450; }
-        if (dutyL < 0 && dutyL > -450) { dutyL = -450; }
-        if (dutyR > 0 && dutyR < 450)  { dutyR = 450; }
-        if (dutyR < 0 && dutyR > -450) { dutyR = -450; }
+        if (dutyL > 0 && dutyL < 380)  { dutyL = 380; }
+        if (dutyL < 0 && dutyL > -380) { dutyL = -380; }
+        if (dutyR > 0 && dutyR < 380)  { dutyR = 380; }
+        if (dutyR < 0 && dutyR > -380) { dutyR = -380; }
     }
 
     /* ---- 7. 输出 ---- */
