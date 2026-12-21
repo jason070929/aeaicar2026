@@ -18,6 +18,7 @@ static float    outV    = 0.0f;
 static float    outW    = 0.0f;
 static float    headI   = 0.0f;   /* 直行段航向积分（消静差） */
 static uint8_t  turnSettle = 0;   /* 对准后的停稳计时（10ms/次） */
+static uint8_t  turnSettling = 0; /* 已进入停稳计时（一旦开始就走完，不再中途重新转） */
 static uint32_t startTick = 0;
 static uint8_t  timeout = 0;
 
@@ -97,22 +98,28 @@ void Nav_Update(float x, float y, float yaw)
         bearing = atan2f(dy, dx) * NAV_RAD2DEG;
         err     = Nav_Wrap180(bearing - yaw);
 
-        if (err < NAV_YAW_TOL_DEG && err > -NAV_YAW_TOL_DEG) {
-            /* 进容差后先停 150ms 让转动惯性停下（outV=outW=0），
-               再确认还对准才进直行段；否则高速旋转时穿过了容差就切走会冲过头 */
+        if (turnSettling) {
+            /* 已经进入停稳计时：不管 err 在停的过程中是否飘出容差，都等它走完再进 DRIVE。
+               （否则会 进容差→停→漂出→又转 来回鬼畜摆动） */
             if (turnSettle < 15) {
                 turnSettle++;
                 outV = 0.0f;
                 outW = 0.0f;
             } else {
+                turnSettling = 0;
                 turnSettle = 0;
-                state = NAV_DRIVE;          /* 对准并停稳了，进入直行段 */
+                state = NAV_DRIVE;          /* 停稳了，进直行段（残余小误差交给 DRIVE 的航向环） */
                 headI = 0.0f;
                 outV  = 0.0f;
                 outW  = 0.0f;
             }
-        } else {
+        } else if (err < NAV_YAW_TOL_DEG && err > -NAV_YAW_TOL_DEG) {
+            /* 进容差：开始停 150ms 让转动惯性停下 */
+            turnSettling = 1;
             turnSettle = 0;
+            outV = 0.0f;
+            outW = 0.0f;
+        } else {
             outV = 0.0f;
             outW = Nav_Clamp(-err * NAV_KP_TURN,   /* 和手动航向环一致：取负号 */
                              -NAV_W_TURN_MAX_DPS, NAV_W_TURN_MAX_DPS);
@@ -140,6 +147,8 @@ void Nav_Update(float x, float y, float yaw)
         if (dist < 320.0f && (err > 30.0f || err < -30.0f)) {
             state = NAV_TURN;
             headI = 0.0f;
+            turnSettling = 0;
+            turnSettle = 0;
             outV  = 0.0f;
             outW  = 0.0f;
             break;
