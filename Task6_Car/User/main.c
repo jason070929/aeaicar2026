@@ -103,6 +103,7 @@ static uint8_t  g_mode      = MODE_STOP;
 static uint8_t  g_manualPct = 0;          /* 手动速度百分比 0~100 */
 static float    g_manualYaw = 0.0f;
 static float    g_headingI  = 0.0f;   /* 航向环积分项 */
+static float    g_cmdV      = 0.0f;   /* 软启动：当前斜坡速度 */
 static int16_t  g_dbgTarget = 0;
 static int16_t  g_rawDuty   = 0;   /* 开环占空比 */   /* 串口观察用：当前目标速度 */
 static uint8_t  g_dmpOk     = 0;
@@ -312,6 +313,8 @@ static void HandleCommand(void)
             }
             g_manualPct = param;
             g_manualYaw = g_yaw;        /* 以当前航向为直行基准 */
+            g_cmdV      = 0.0f;
+            g_headingI  = 0.0f;         /* 每次起步重新学：万向轮朝向随机，旧积分可能帮倒忙 */
             PID_Reset(&pidL);
             PID_Reset(&pidR);
             g_mode = MODE_MANUAL;
@@ -338,6 +341,7 @@ static void HandleCommand(void)
             g_headingI  = 0.0f;
             g_manualYaw = 0.0f;
             g_manualPct = 0;
+            g_cmdV      = 0.0f;
             g_mode      = MODE_STOP;
             break;
 
@@ -444,7 +448,18 @@ static void Control_Step(void)
 
     case MODE_MANUAL: {
         float herr;
-        tv = MANUAL_VMAX_MMS * (float)g_manualPct / 100.0f;
+        {
+            float tvTarget = MANUAL_VMAX_MMS * (float)g_manualPct / 100.0f;
+            /* 软启动：命令速度每 10ms 最多加 15mm/s（0→500 约 0.33s）
+               给万向轮时间转正、减小起步那一瞬的冲击偏转 */
+            if (g_cmdV < tvTarget) {
+                g_cmdV += 15.0f;
+                if (g_cmdV > tvTarget) { g_cmdV = tvTarget; }
+            } else {
+                g_cmdV = tvTarget;
+            }
+            tv = g_cmdV;
+        }
         herr = Wrap180(g_manualYaw - g_yaw);
         g_headingI += herr * ((float)CTRL_PERIOD_MS / 1000.0f) * HEADING_KI;
         g_headingI = ClampF(g_headingI, -HEADING_W_MAX, HEADING_W_MAX);
@@ -474,6 +489,7 @@ static void Control_Step(void)
     if (g_mode == MODE_STOP ||
         (g_mode == MODE_GOTO && Nav_GetState() == NAV_DONE)) {
         /* 到位后直接停电机，不要让速度环去追 0 速（会在目标点来回抽） */
+        g_cmdV = 0.0f;
         PID_Reset(&pidL);
         PID_Reset(&pidR);
         Motor_Stop();
