@@ -169,6 +169,7 @@ class SerialSource(object):
     is_serial = True
 
     def __init__(self, port, baud=115200):
+        self.port = port
         self.ser = serial.Serial(port, baud, timeout=0)
         self.parser = P.FrameParser()
 
@@ -322,6 +323,7 @@ class MainWindow(QMainWindow):
         self.last_seq = None
         self.rx_frames = 0
         self.lost = 0
+        self._serial_fails = 0
         self.rate_buf = deque(maxlen=50)
         self.data_v = deque(maxlen=400)
         self.data_yaw = deque(maxlen=400)
@@ -708,9 +710,25 @@ class MainWindow(QMainWindow):
 
         try:
             poses = self.source.poll()
+            self._serial_fails = 0
         except Exception as e:
+            # 偶发的 ClearCommError / PermissionError：连续失败 5 次就尝试自动重开串口
+            self._serial_fails += 1
             self.map.hint = '串口读取出错：%s' % e
             self.map.update()
+            if self._serial_fails >= 5 and getattr(self.source, 'is_serial', False):
+                self._serial_fails = 0
+                port = getattr(self.source, 'port', None)
+                try:
+                    self.source.close()
+                except Exception:
+                    pass
+                try:
+                    self.source = SerialSource(port)
+                    self.map.hint = '串口已自动重连 %s' % port
+                except Exception as e2:
+                    self.map.hint = '串口重连失败：%s' % e2
+                self.map.update()
             return
 
         for p in poses:
