@@ -74,6 +74,7 @@
 #define TRIM_RIGHT           1.00f
 #define HEADING_KP           5.0f    /* 手动直行时的航向保持 P */
 #define HEADING_KI           2.5f    /* 航向保持 I：消掉"总向右偏一点"的静差（加大，快速收敛） */
+#define HEADING_I0          12.0f    /* 起步预加的修正（°/s）：一出发就让左轮稍快，抵消起步右偏。太大就往左偏，可调 */
 #define HEADING_W_MAX        30.0f   /* 航向保持最大修正角速度 */
 
 /* 实测标定：推车 2 米，看串口 cntL 的增量 ÷ 2 = 每米脉冲数。
@@ -315,7 +316,7 @@ static void HandleCommand(void)
             g_manualPct = param;
             g_manualYaw = g_yaw;        /* 以当前航向为直行基准 */
             g_cmdV      = 0.0f;
-            g_headingI  = 0.0f;         /* 每次起步重新学：万向轮朝向随机，旧积分可能帮倒忙 */
+            g_headingI  = HEADING_I0;   /* 起步预加：等价于一开始就把左轮目标提快一点，直接抵消右偏 */
             PID_Reset(&pidL);
             PID_Reset(&pidR);
             g_mode = MODE_MANUAL;
