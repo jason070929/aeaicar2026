@@ -155,6 +155,11 @@ class SimSource(object):
             self.car.manual(data[12])
         elif t == P.CMD_STOP:
             self.car.stop()
+        elif t == P.CMD_RESET_POSE:
+            self.car.stop()
+            self.car.x = 0.0
+            self.car.y = 0.0
+            self.car.yaw = 0.0
 
     def close(self):
         pass
@@ -594,6 +599,10 @@ class MainWindow(QMainWindow):
         """告诉固件把里程计和 yaw 清零（CMD_RESET_POSE），地面站同时清轨迹"""
         if self.source is None:
             return
+        # 先把手头正在跑的 5m 自测 / 自动演示取消，否则它们还会继续发指令把车开走
+        self.test5m = None
+        self.demo_pts = None
+        self.lbl_test.setText('已归零')
         self.source.send(P.pack_command(P.CMD_RESET_POSE))
         self.map.reset()
         self.data_v.clear()
