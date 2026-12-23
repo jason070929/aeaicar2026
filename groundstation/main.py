@@ -414,7 +414,7 @@ class MainWindow(QMainWindow):
 
         g2 = QGroupBox('测试 / 演示')
         vv2 = QVBoxLayout(g2)
-        self.btn_test5m = QPushButton('5m 直线自测')
+        self.btn_test5m = QPushButton('5m 直线（5.05m 停）')
         self.btn_test5m.clicked.connect(self._start_5m_test)
         vv2.addWidget(self.btn_test5m)
         self.btn_demo = QPushButton('自动演示（走一圈）')
@@ -604,7 +604,7 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------- 5m 直线自测
     def _start_5m_test(self):
-        """记下起点 → 发 直行 100% → 每帧算投影距离/横向偏移 → 到 5m 自动停并报 δ"""
+        """记下起点 → 发 直行 100% → 每帧算投影距离/横向偏移 → 到 5.05m 自动停并报 δ"""
         if self.source is None or self.pose is None:
             return
         p = self.pose
@@ -613,7 +613,7 @@ class MainWindow(QMainWindow):
         self.demo_pts = None
         self.slider.setValue(100)
         self.source.send(P.pack_command(P.CMD_MANUAL, 0, 0, 100))
-        self.lbl_test.setText('5m 自测中…')
+        self.lbl_test.setText('5m 直线中…（到 5.05m 自动停）')
 
     def _update_5m_test(self):
         t = self.test5m
@@ -627,13 +627,13 @@ class MainWindow(QMainWindow):
         dev = abs(((self.pose.yaw - t['yaw0'] + 180.0) % 360.0) - 180.0)
         if dev > t['maxyaw']:
             t['maxyaw'] = dev
-        if s >= 5000.0:
+        if s >= 5050.0:          # 到 5.05m 自动停
             if self.source is not None:
                 self.source.send(P.pack_command(P.CMD_STOP))
             t['done'] = True
             delta = math.degrees(math.atan2(abs(d), s))
             self.lbl_test.setText(
-                '5m 直线：s=%.2fm  横偏 %.1fcm\nδ=%.2f°（最大航向偏差 %.1f°）'
+                '5m 直线（5.05m 停）：s=%.2fm  横偏 %.1fcm\nδ=%.2f°（最大航向偏差 %.1f°）'
                 % (s / 1000.0, abs(d) / 10.0, delta, t['maxyaw']))
         elif time.time() - t['t0'] > 30.0:
             t['done'] = True
