@@ -19,6 +19,7 @@ static float    outW    = 0.0f;
 static float    headI   = 0.0f;   /* 直行段航向积分（消静差） */
 static uint8_t  turnSettle = 0;   /* 对准后的停稳计时（10ms/次） */
 static uint8_t  turnSettling = 0; /* 已进入停稳计时（一旦开始就走完，不再中途重新转） */
+static uint8_t  turnRetry = 0;    /* 停稳后仍偏得多的重对准次数 */
 static uint32_t startTick = 0;
 static uint8_t  timeout = 0;
 
@@ -52,10 +53,14 @@ void Nav_Init(void)
 
 void Nav_Stop(void)
 {
-    state   = NAV_IDLE;
-    outV    = 0.0f;
-    outW    = 0.0f;
-    timeout = 0;
+    state         = NAV_IDLE;
+    outV          = 0.0f;
+    outW          = 0.0f;
+    timeout       = 0;
+    headI         = 0.0f;
+    turnSettle    = 0;
+    turnSettling  = 0;
+    turnRetry     = 0;
 }
 
 void Nav_Start(float tx, float ty, float x, float y, float yaw)
@@ -69,9 +74,13 @@ void Nav_Start(float tx, float ty, float x, float y, float yaw)
     /* 目标方位（数学角，逆时针为正，和里程计坐标系一致） */
     targetYaw = atan2f(dy, dx) * NAV_RAD2DEG;
 
-    state     = NAV_TURN;
-    startTick = Timer_GetTick();
-    timeout   = 0;
+    state        = NAV_TURN;
+    startTick    = Timer_GetTick();
+    timeout      = 0;
+    headI        = 0.0f;
+    turnSettle   = 0;
+    turnSettling = 0;
+    turnRetry    = 0;
 }
 
 void Nav_Update(float x, float y, float yaw)
@@ -108,8 +117,15 @@ void Nav_Update(float x, float y, float yaw)
             } else {
                 turnSettling = 0;
                 turnSettle = 0;
-                state = NAV_DRIVE;          /* 停稳了，进直行段（残余小误差交给 DRIVE 的航向环） */
-                headI = 0.0f;
+                /* 停稳后再确认一次：如果还偏得多（惯性把角度带出去了），继续原地对准，
+                   最多重试 3 次；对准了才进 DRIVE，避免一进直行就以偏角起步画弧线 */
+                if ((err > NAV_YAW_TOL_DEG || err < -NAV_YAW_TOL_DEG) && turnRetry < 3) {
+                    turnRetry++;
+                } else {
+                    turnRetry = 0;
+                    state = NAV_DRIVE;          /* 对准并停稳，进直行段 */
+                    headI = 0.0f;
+                }
                 outV  = 0.0f;
                 outW  = 0.0f;
             }
@@ -149,6 +165,7 @@ void Nav_Update(float x, float y, float yaw)
             headI = 0.0f;
             turnSettling = 0;
             turnSettle = 0;
+            turnRetry = 0;
             outV  = 0.0f;
             outW  = 0.0f;
             break;
