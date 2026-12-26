@@ -321,6 +321,16 @@ static void HandleCommand(void)
             g_mode = MODE_MANUAL;
             break;
 
+        case CMD_SET_SPEED:
+            /* 直行中拖滑条：只改目标速度，不动航向基准/积分/PID */
+            if (param > 100U) {
+                param = 100U;
+            }
+            if (g_mode == MODE_MANUAL) {
+                g_manualPct = param;
+            }
+            break;
+
         case CMD_STOP:
         default:
             g_mode = MODE_STOP;

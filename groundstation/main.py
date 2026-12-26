@@ -573,6 +573,14 @@ class MainWindow(QMainWindow):
 
     def _on_speed(self, v):
         self.lbl_speed.setText('速度 %3d %%' % v)
+        # 直行中拖动滑条 → 实时改速度（CMD_SET_SPEED 只改目标速度，不动航向基准）
+        try:
+            if (self.source is not None and getattr(self.source, 'is_serial', False)
+                    and self.pose is not None
+                    and ((self.pose.state >> 4) & 0x0F) == 1):
+                self.source.send(P.pack_command(P.CMD_SET_SPEED, 0, 0, v))
+        except Exception:
+            pass
 
     def _send_manual(self):
         if self.source is None:

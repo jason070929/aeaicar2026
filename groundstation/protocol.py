@@ -39,6 +39,7 @@ CMD_STOP = 0x12
 CMD_HEARTBEAT = 0x13
 CMD_RAW = 0x14      # 开环占空比，param = 0~100%
 CMD_RESET_POSE = 0x15   # 里程计 + yaw 归零
+CMD_SET_SPEED = 0x16    # 直行中实时调速（只改目标速度）
 
 HEAD0 = 0xAA
 HEAD1 = 0x55

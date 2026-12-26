@@ -52,6 +52,7 @@
 #define CMD_HEARTBEAT         0x13U
 #define CMD_RAW               0x14U    /* 开环占空比（param=0~100%） */
 #define CMD_RESET_POSE        0x15U    /* 里程计与航向归零 */
+#define CMD_SET_SPEED         0x16U    /* 直行中实时调速（param=0~100%），只改 g_manualPct */
 
 void     Protocol_Init(void);
 
