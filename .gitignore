@@ -22,3 +22,6 @@ __pycache__/
 # 允许提交编译好的固件（方便评委直接烧录）
 !firmware/*.hex
 
+
+# Windows shortcut
+*.lnk
