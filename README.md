@@ -24,7 +24,7 @@ L298N 板上有 5V 输出，直接给主控供电，所以买的降压模块没�
 ## 怎么跑起来
 
 1. 烧固件：打开 `Task6_Car/Project.uvprojx`，F7 编译，F8 下载。**下载完记得按一下板上的复位键**（不按的话新程序不跑，这个坑我踩过）。
-2. 开地面站：`cd groundstation` 然后 `python main.py`（需要 pyserial、PySide6、pyqtgraph）。也可以双击 `地面站.lnk`。
+2. 开地面站：`cd groundstation` 然后 `python main.py`。依赖在 `groundstation/requirements.txt`（`pip install -r requirements.txt`：pyserial、PySide6、pyqtgraph）。也可以双击 `地面站.lnk`。
 3. 地面站里选 CH340 那个 COM 口，点「连接」。连上以后点「归零」把位置和航向清掉。
 4. 手动控制：拖滑条选速度（0–100%），点「直行」；「急停」随时停。「开环占空比」是标定用的，绕开 PID 直接给 PWM。
 5. 在地图中间任意位置点一下，小车会先原地转向、再直行开过去，到了自己停。
@@ -56,7 +56,7 @@ groundstation/          地面站（Python + PySide6 + pyqtgraph）
   main.py  protocol.py
 firmware/               编译好的 hex（可以直接烧进板子）
 文档/                   装配、接线文档，PPT 的图和生成脚本
-验收视频/                4 段验收视频（也在 GitHub Releases 里）
+验收视频/                4 段验收视频（本地文件夹，不在仓库里；GitHub 上是 Releases）
 AEAI三轮考核_项目总结_贾思恩.pptx    项目总结 PPT
 ```
 
