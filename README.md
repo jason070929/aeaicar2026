@@ -143,7 +143,11 @@ CRC 是 CRC16-CCITT（0x1021，初值 0xFFFF），C 版和 Python 版对过，�
 
 ## 验收视频
 
-4 段，放在 `验收视频/`（大文件，也在 GitHub Releases 里）：
+4 段，放在 `验收视频/`，也传到了 GitHub Releases：
+
+https://github.com/jason070929/aeaicar2026/releases/tag/v1.0
+
+（文件名在上面那个页面里是拼音：5Mzhixian / daohang / zidong / tiaosu）
 
 - `5M直线.mp4` — 出发前把小车中轴线对准地板砖基准线，点「5m 直线」开始自测，到终点自动停，再拿尺子量中轴线偏移的距离算偏移角。
 - `导航.mp4` — 在地图上点一个点，小车先转向、再直行，转的时候会反复确认、停一下，减小惯性影响。
