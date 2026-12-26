@@ -54,9 +54,10 @@ Task6_Car/              Keil 工程（车端固件，标准外设库，AC6）
   System/               Timer.c（SysTick 1ms）  Delay.c（DWT 微秒延时）
 groundstation/          地面站（Python + PySide6 + pyqtgraph）
   main.py  protocol.py
-docs/                   装配、接线文档，还有总结用的 PPT
-firmware/               编译好的 hex
+firmware/               编译好的 hex（可以直接烧进板子）
+文档/                   装配、接线文档，PPT 的图和生成脚本
 验收视频/                4 段验收视频（也在 GitHub Releases 里）
+AEAI三轮考核_项目总结_贾思恩.pptx    项目总结 PPT
 ```
 
 ## 引脚
@@ -179,4 +180,4 @@ OLED 和字库、MyI2C（软 I2C，两路：OLED 和 MPU）、inv_mpu + DMP、Se
 
 ## 关于文件夹里的其他东西
 
-`docs/` 里有装配指南、接线文档和项目总结 PPT；`docs/ppt_assets/` 是生成 PPT 用到的图片和脚本，不影响运行。
+`文档/` 里有装配指南、接线文档；`文档/ppt_assets/` 是生成 PPT 用到的图片和脚本，不影响运行。项目总结 PPT 在仓库根目录。

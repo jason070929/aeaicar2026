@@ -9,7 +9,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.oxml.ns import qn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), "AEAI三轮考核_项目总结_贾思恩.pptx")
+OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "AEAI三轮考核_项目总结_贾思恩.pptx")
 
 BG = "0C141B"
 PANEL = "15242F"
