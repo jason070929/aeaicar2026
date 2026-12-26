@@ -427,6 +427,9 @@ class MainWindow(QMainWindow):
         self.btn_demo = QPushButton('自动演示（走一圈）')
         self.btn_demo.clicked.connect(self._start_auto_demo)
         vv2.addWidget(self.btn_demo)
+        self.btn_circle = QPushButton('自动画圆（半径25cm）')
+        self.btn_circle.clicked.connect(self._start_auto_circle)
+        vv2.addWidget(self.btn_circle)
         self.lbl_test = QLabel('—')
         self.lbl_test.setWordWrap(True)
         self.lbl_test.setObjectName('tip')
@@ -671,6 +674,28 @@ class MainWindow(QMainWindow):
         pts = []
         for u, v in ((side, 0.0), (side, side), (0.0, side), (0.0, 0.0)):
             pts.append((p.x + u * fx + v * lx, p.y + u * fy + v * ly))
+        self.test5m = None
+        self.demo_pts = pts
+        self.demo_idx = 0
+        self._goto_demo(0)
+
+    def _start_auto_circle(self):
+        """从当前位置出发，绕左侧的圆心画一个半径 25cm 的圆（12 个路点，回到起点）"""
+        if self.source is None or self.pose is None:
+            return
+        p = self.pose
+        a = math.radians(p.yaw)
+        fx, fy = math.cos(a), math.sin(a)        # 车头方向
+        lx, ly = -math.sin(a), math.cos(a)       # 左侧方向
+        R = 250.0                                 # 半径 25cm
+        cx = p.x + R * lx
+        cy = p.y + R * ly                         # 圆心在车左侧 R 处（车在圆周上，车头是切线）
+        n = 12
+        pts = []
+        for i in range(1, n + 1):
+            phi = 2.0 * math.pi * i / n
+            pts.append((cx - R * lx * math.cos(phi) + R * fx * math.sin(phi),
+                        cy - R * ly * math.cos(phi) + R * fy * math.sin(phi)))
         self.test5m = None
         self.demo_pts = pts
         self.demo_idx = 0
